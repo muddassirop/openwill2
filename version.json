@@ -1,6 +1,6 @@
 {
-  "latestVersionCode": 8,
-  "latestVersionName": "1.0.8",
-  "apkUrl": "https://github.com/muddassirop/openwill2/releases/download/v1.0.8/openwill-v8.apk",
-  "releaseNotes": "fix(android): simplify Android 16 startup"
+  "latestVersionCode": 9,
+  "latestVersionName": "1.0.9",
+  "apkUrl": "https://github.com/muddassirop/openwill2/releases/download/v1.0.9/openwill-v9.apk",
+  "releaseNotes": "feat(ui): overhaul visual theme to anime cinema style"
 }
