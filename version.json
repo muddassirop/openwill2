@@ -1,6 +1,6 @@
 {
-  "latestVersionCode": 6,
-  "latestVersionName": "1.0.6",
-  "apkUrl": "https://github.com/muddassirop/openwill2/releases/download/v1.0.6/openwill-v6.apk",
-  "releaseNotes": "feat(crash): add robust uncaught exception handler and crash report activity"
+  "latestVersionCode": 7,
+  "latestVersionName": "1.0.7",
+  "apkUrl": "https://github.com/muddassirop/openwill2/releases/download/v1.0.7/openwill-v7.apk",
+  "releaseNotes": "refactor(startup): bypass blocking Firebase init and auto-sign-in"
 }
