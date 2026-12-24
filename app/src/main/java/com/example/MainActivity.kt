@@ -141,31 +141,36 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        enableEdgeToEdge()
+        try {
+            runCatching { enableEdgeToEdge() }
 
-        // Configure Firebase & App Check strictly off the main thread with a hard timeout
-        // so onCreate() and the first frame never block or stall on startup.
-        val appContext = applicationContext
-        val launchIntent = intent
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                withTimeoutOrNull(3_500L) {
-                    configureAppCheck(appContext, launchIntent)
+            // Configure Firebase & App Check strictly off the main thread with a hard timeout
+            // so onCreate() and the first frame never block or stall on startup.
+            val appContext = applicationContext
+            val launchIntent = intent
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    withTimeoutOrNull(3_500L) {
+                        configureAppCheck(appContext, launchIntent)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    // Continue cleanly in local/offline mode
+                } finally {
+                    firebaseInitCompleted.value = true
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Throwable) {
-                // Continue cleanly in local/offline mode
-            } finally {
-                firebaseInitCompleted.value = true
             }
-        }
 
-        setContent {
-            VeloCodeTheme {
-                val initDone by firebaseInitCompleted.collectAsStateWithLifecycle()
-                OpenwillRoot(firebaseInitDone = initDone)
+            setContent {
+                VeloCodeTheme {
+                    val initDone by firebaseInitCompleted.collectAsStateWithLifecycle()
+                    OpenwillRoot(firebaseInitDone = initDone)
+                }
             }
+        } catch (t: Throwable) {
+            CrashReportActivity.show(applicationContext, Thread.currentThread().name, t)
+            finish()
         }
     }
 }
@@ -383,21 +388,16 @@ private fun OpenwillAppShell(
         }
     }
 
-    // Automatic GitHub update check when the app opens (strictly background & timed out at 5s)
-    LaunchedEffect(autoUpdateCheckEnabled, updateJsonUrl) {
-        if (autoUpdateCheckEnabled && updateJsonUrl.isNotBlank()) {
-            try {
-                delay(1_500L)
-                withTimeoutOrNull(5_000L) {
-                    vm.checkForAppUpdate(silentIfCurrent = true)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Throwable) {
-                // Never block or crash startup if auto-update fails
-            }
-        }
-    }
+    // Automatic startup update check is temporarily disabled during startup stabilization.
+    // Users can still manually check for updates inside Tasks & APIs > App Updates.
+    // LaunchedEffect(autoUpdateCheckEnabled, updateJsonUrl) {
+    //     if (autoUpdateCheckEnabled && updateJsonUrl.isNotBlank()) {
+    //         runCatching {
+    //             delay(1_500L)
+    //             withTimeoutOrNull(5_000L) { vm.checkForAppUpdate(silentIfCurrent = true) }
+    //         }
+    //     }
+    // }
 
     // Resume into Android package installer right after user grants Install unknown apps
     val lifecycleOwner = LocalLifecycleOwner.current

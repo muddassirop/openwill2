@@ -98,9 +98,28 @@ object RealShellRunner {
             }
             readerThread.start()
 
-            val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+            val finished = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+            } else {
+                val deadlineMs = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(timeoutSeconds)
+                var done = false
+                while (System.currentTimeMillis() < deadlineMs) {
+                    try {
+                        process.exitValue()
+                        done = true
+                        break
+                    } catch (_: IllegalThreadStateException) {
+                        Thread.sleep(100L)
+                    }
+                }
+                done
+            }
             if (!finished) {
-                process.destroyForcibly()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    process.destroyForcibly()
+                } else {
+                    process.destroy()
+                }
                 readerThread.join(600L)
                 val partial = synchronized(outBuilder) { outBuilder.toString().trim() }
                 return@withContext ShellExecutionResult(
