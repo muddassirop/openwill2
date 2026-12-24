@@ -88,14 +88,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.core.LocalKeyStore
-import com.example.core.configureAppCheck
 import com.example.core.onGoogleSignInClicked
-import com.example.core.safeFirebaseAuth
 import com.example.core.signOut
 import com.example.data.ChatThread
 import com.example.ui.OpenwillDestination
@@ -127,13 +124,8 @@ import com.example.ui.theme.VeloSurfaceHigh
 import com.example.ui.theme.VeloTextMuted
 import com.example.ui.theme.VeloTextSecondary
 import com.google.firebase.auth.FirebaseAuth
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -141,7 +133,6 @@ class MainActivity : ComponentActivity() {
 
         try {
             runCatching { enableEdgeToEdge() }
-
             // Non-essential startup SDK/Firebase/App Check/Update init intentionally disabled
             // during launch stabilization so the app opens straight to the UI on Android 16.
             setContent {
@@ -243,9 +234,9 @@ private fun OpenwillRoot() {
             else -> {
                 AuthScreen(
                     onGoogleAuthSuccess = {
-                        val resolved = runCatching { safeFirebaseAuth(context.applicationContext) }.getOrNull()
-                        firebaseAuth = resolved
-                        currentUser = runCatching { resolved?.currentUser }.getOrNull()
+                        val auth = runCatching { FirebaseAuth.getInstance() }.getOrNull()
+                        firebaseAuth = auth
+                        currentUser = runCatching { auth?.currentUser }.getOrNull()
                     },
                     onContinueGuest = {
                         keyStore.setLocalSessionMode(LocalKeyStore.SESSION_GUEST)
@@ -352,17 +343,6 @@ private fun OpenwillAppShell(
             snackbarHostState.showSnackbar(msg)
         }
     }
-
-    // Automatic startup update check is temporarily disabled during startup stabilization.
-    // Users can still manually check for updates inside Tasks & APIs > App Updates.
-    // LaunchedEffect(autoUpdateCheckEnabled, updateJsonUrl) {
-    //     if (autoUpdateCheckEnabled && updateJsonUrl.isNotBlank()) {
-    //         runCatching {
-    //             delay(1_500L)
-    //             withTimeoutOrNull(5_000L) { vm.checkForAppUpdate(silentIfCurrent = true) }
-    //         }
-    //     }
-    // }
 
     // Resume into Android package installer right after user grants Install unknown apps
     val lifecycleOwner = LocalLifecycleOwner.current
