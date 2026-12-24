@@ -1,0 +1,6 @@
+{
+  "name": "Openwill",
+  "description": "Snowy winter-inspired conversational AI workspace with chat history, multimodal image/video/file uploads, multi-model custom API discovery, offline Guest mode, cloud sync, and Three.js video studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

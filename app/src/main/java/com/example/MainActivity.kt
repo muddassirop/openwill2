@@ -1,0 +1,918 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.MovieCreation
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.core.LocalKeyStore
+import com.example.core.configureAppCheck
+import com.example.core.onGoogleSignInClicked
+import com.example.core.signOut
+import com.example.data.ChatThread
+import com.example.ui.OpenwillDestination
+import com.example.ui.VeloCodeViewModel
+import com.example.ui.components.AppUpdateDialog
+import com.example.ui.components.AuroraBackdrop
+import com.example.ui.components.KatanaStartupSplash
+import com.example.ui.components.SecurityAuditGateSheet
+import com.example.ui.components.SnowOverlay
+import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.CodeEditorScreen
+import com.example.ui.screens.OpenwillChatScreen
+import com.example.ui.screens.TerminalScreen
+import com.example.ui.screens.ThreeStudioScreen
+import com.example.ui.screens.WorkflowScreen
+import com.example.ui.theme.FrostWhite
+import com.example.ui.theme.InterFamily
+import com.example.ui.theme.VeloAmber
+import com.example.ui.theme.VeloBg
+import com.example.ui.theme.VeloBgElevated
+import com.example.ui.theme.VeloCobalt
+import com.example.ui.theme.VeloCodeTheme
+import com.example.ui.theme.VeloEmerald
+import com.example.ui.theme.VeloOnAccent
+import com.example.ui.theme.VeloOutline
+import com.example.ui.theme.VeloRose
+import com.example.ui.theme.VeloSurface
+import com.example.ui.theme.VeloSurfaceHigh
+import com.example.ui.theme.VeloTextMuted
+import com.example.ui.theme.VeloTextSecondary
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // CRITICAL: Configure App Check with launch intent BEFORE setContent, ViewModels, or Firebase calls
+        configureAppCheck(this, intent)
+
+        enableEdgeToEdge()
+        setContent {
+            VeloCodeTheme {
+                OpenwillRoot()
+            }
+        }
+    }
+}
+
+@Composable
+private fun OpenwillRoot() {
+    val context = LocalContext.current
+    val keyStore = remember(context) { LocalKeyStore(context) }
+
+    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var localSessionMode by remember { mutableStateOf(keyStore.getLocalSessionMode()) }
+    var localEmail by remember { mutableStateOf(keyStore.getLocalProfileEmail()) }
+    var showKatanaIntro by remember { mutableStateOf(true) }
+
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
+        }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        val user = currentUser
+        when {
+            user != null -> {
+                key(user.uid) {
+                    OpenwillAppShell(
+                        uid = user.uid,
+                        isCloudAccount = true,
+                        userEmail = user.email.orEmpty(),
+                        accountBadgeLabel = "Google • Cloud Sync",
+                        onReplayIntro = { showKatanaIntro = true },
+                        onSignedOut = {
+                            keyStore.clearLocalSession()
+                            localSessionMode = ""
+                            localEmail = ""
+                        }
+                    )
+                }
+            }
+            localSessionMode == LocalKeyStore.SESSION_GUEST -> {
+                key("local_guest") {
+                    OpenwillAppShell(
+                        uid = "local_guest",
+                        isCloudAccount = false,
+                        userEmail = "",
+                        accountBadgeLabel = "Guest • On-device",
+                        onReplayIntro = { showKatanaIntro = true },
+                        onSignedOut = {
+                            keyStore.clearLocalSession()
+                            localSessionMode = ""
+                            localEmail = ""
+                        }
+                    )
+                }
+            }
+            localSessionMode == LocalKeyStore.SESSION_EMAIL_LOCAL && localEmail.isNotBlank() -> {
+                val localUid = "local_email_${localEmail.lowercase().hashCode()}"
+                key(localUid) {
+                    OpenwillAppShell(
+                        uid = localUid,
+                        isCloudAccount = false,
+                        userEmail = localEmail,
+                        accountBadgeLabel = "Email Profile • On-device",
+                        onReplayIntro = { showKatanaIntro = true },
+                        onSignedOut = {
+                            keyStore.clearLocalSession()
+                            localSessionMode = ""
+                            localEmail = ""
+                        }
+                    )
+                }
+            }
+            else -> {
+                AuthScreen(
+                    onGoogleAuthSuccess = {
+                        currentUser = Firebase.auth.currentUser
+                    },
+                    onContinueGuest = {
+                        keyStore.setLocalSessionMode(LocalKeyStore.SESSION_GUEST)
+                        keyStore.setLocalProfileEmail("")
+                        localSessionMode = LocalKeyStore.SESSION_GUEST
+                        localEmail = ""
+                    },
+                    onContinueLocalEmail = { email ->
+                        keyStore.setLocalSessionMode(LocalKeyStore.SESSION_EMAIL_LOCAL)
+                        keyStore.setLocalProfileEmail(email)
+                        localSessionMode = LocalKeyStore.SESSION_EMAIL_LOCAL
+                        localEmail = email
+                    }
+                )
+            }
+        }
+
+        if (showKatanaIntro) {
+            KatanaStartupSplash(onFinished = { showKatanaIntro = false })
+        }
+    }
+}
+
+@Composable
+private fun OpenwillAppShell(
+    uid: String,
+    isCloudAccount: Boolean,
+    userEmail: String,
+    accountBadgeLabel: String,
+    onReplayIntro: () -> Unit,
+    onSignedOut: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    val vm: VeloCodeViewModel = viewModel(
+        key = uid,
+        factory = viewModelFactory {
+            initializer { VeloCodeViewModel.create(uid, isCloudAccount, context) }
+        }
+    )
+
+    val selectedDestination by vm.selectedDestination.collectAsStateWithLifecycle()
+    val snowEnabled by vm.snowEnabled.collectAsStateWithLifecycle()
+    val skyMode by vm.skyMode.collectAsStateWithLifecycle()
+    val skills by vm.skills.collectAsStateWithLifecycle()
+    val activeSkillIds by vm.activeSkillIds.collectAsStateWithLifecycle()
+    val auditPolicy by vm.auditPolicy.collectAsStateWithLifecycle()
+    val pendingSecurityAction by vm.pendingSecurityAction.collectAsStateWithLifecycle()
+    val lastAuditReport by vm.lastAuditReport.collectAsStateWithLifecycle()
+    val inspectedAuditReport by vm.inspectedAuditReport.collectAsStateWithLifecycle()
+    val updateJsonUrl by vm.updateJsonUrl.collectAsStateWithLifecycle()
+    val autoUpdateCheckEnabled by vm.autoUpdateCheckEnabled.collectAsStateWithLifecycle()
+    val updateState by vm.updateState.collectAsStateWithLifecycle()
+    val threads by vm.threads.collectAsStateWithLifecycle()
+    val activeThreadId by vm.activeThreadId.collectAsStateWithLifecycle()
+    val threadMessages by vm.threadMessages.collectAsStateWithLifecycle()
+    val draftAttachments by vm.draftAttachments.collectAsStateWithLifecycle()
+    val availableModels by vm.availableModels.collectAsStateWithLifecycle()
+    val activeModelId by vm.activeModelId.collectAsStateWithLifecycle()
+    val activeProviderId by vm.activeProviderId.collectAsStateWithLifecycle()
+    val fetchingModelsFor by vm.fetchingModelsFor.collectAsStateWithLifecycle()
+    val aiBusy by vm.aiBusy.collectAsStateWithLifecycle()
+    val aiStreamingText by vm.aiStreamingText.collectAsStateWithLifecycle()
+    val activeToolStatus by vm.activeToolStatus.collectAsStateWithLifecycle()
+    val aiError by vm.aiError.collectAsStateWithLifecycle()
+
+    val workspaces by vm.workspaces.collectAsStateWithLifecycle()
+    val activeWorkspaceId by vm.activeWorkspaceId.collectAsStateWithLifecycle()
+    val files by vm.files.collectAsStateWithLifecycle()
+    val activeFileId by vm.activeFileId.collectAsStateWithLifecycle()
+    val editorDraft by vm.editorDraft.collectAsStateWithLifecycle()
+    val isDirty by vm.isDirty.collectAsStateWithLifecycle()
+    val fontSizeSp by vm.editorFontSize.collectAsStateWithLifecycle()
+    val commits by vm.commits.collectAsStateWithLifecycle()
+    val tasks by vm.tasks.collectAsStateWithLifecycle()
+    val extensions by vm.extensions.collectAsStateWithLifecycle()
+    val providers by vm.providers.collectAsStateWithLifecycle()
+    val providerTestResult by vm.providerTestResult.collectAsStateWithLifecycle()
+    val terminalLines by vm.terminalLines.collectAsStateWithLifecycle()
+    val studioPreset by vm.studioPreset.collectAsStateWithLifecycle()
+    val studioMode by vm.studioMode.collectAsStateWithLifecycle()
+    val selectedStudioFileName by vm.selectedStudioFileName.collectAsStateWithLifecycle()
+    val studioPlaying by vm.studioPlaying.collectAsStateWithLifecycle()
+    val studioFps by vm.studioFps.collectAsStateWithLifecycle()
+    val studioDuration by vm.studioDuration.collectAsStateWithLifecycle()
+    val studioResolution by vm.studioResolution.collectAsStateWithLifecycle()
+    val studioStatus by vm.studioStatus.collectAsStateWithLifecycle()
+    val studioExporting by vm.studioExporting.collectAsStateWithLifecycle()
+    val studioExportProgress by vm.studioExportProgress.collectAsStateWithLifecycle()
+    val exportedVideo by vm.exportedVideo.collectAsStateWithLifecycle()
+    val offlineMode by vm.offlineMode.collectAsStateWithLifecycle()
+    val pendingSyncCount by vm.pendingFileCount.collectAsStateWithLifecycle()
+    val isSyncing by vm.isSyncing.collectAsStateWithLifecycle()
+
+    val activeWorkspace = workspaces.firstOrNull { it.id == activeWorkspaceId } ?: workspaces.firstOrNull()
+    val activeFile = files.firstOrNull { it.id == activeFileId } ?: files.firstOrNull()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+
+    LaunchedEffect(Unit) {
+        vm.statusBanner.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    // Automatic GitHub update check when the app opens
+    LaunchedEffect(autoUpdateCheckEnabled, updateJsonUrl) {
+        if (autoUpdateCheckEnabled && updateJsonUrl.isNotBlank()) {
+            vm.checkForAppUpdate(silentIfCurrent = true)
+        }
+    }
+
+    // Resume into Android package installer right after user grants Install unknown apps
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                vm.onAppResumedForUpdate()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Back from secondary screens returns smoothly to Chat
+    BackHandler(enabled = selectedDestination != OpenwillDestination.CHAT) {
+        vm.selectDestination(OpenwillDestination.CHAT)
+    }
+
+    val performSignOut: () -> Unit = {
+        if (isCloudAccount) {
+            signOut(
+                credentialManager = credentialManager,
+                scope = scope,
+                onSignOutComplete = onSignedOut
+            )
+        } else {
+            onSignedOut()
+        }
+    }
+
+    val upgradeWithGoogle: () -> Unit = {
+        onGoogleSignInClicked(
+            context = context,
+            credentialManager = credentialManager,
+            onAuthSuccess = { },
+            onAuthError = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+            scope = scope
+        )
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            OpenwillHistoryDrawer(
+                threads = threads,
+                activeThreadId = activeThreadId,
+                selectedDestination = selectedDestination,
+                snowEnabled = snowEnabled,
+                userEmail = userEmail,
+                accountBadgeLabel = accountBadgeLabel,
+                onNewChat = {
+                    vm.startNewChat()
+                    scope.launch { drawerState.close() }
+                },
+                onSelectThread = { id ->
+                    vm.selectThread(id)
+                    scope.launch { drawerState.close() }
+                },
+                onTogglePin = { vm.togglePinThread(it) },
+                onDeleteThread = { vm.deleteThread(it) },
+                onNavigate = { dest ->
+                    vm.selectDestination(dest)
+                    scope.launch { drawerState.close() }
+                },
+                onToggleSnow = { vm.toggleSnow(it) },
+                onSignOut = {
+                    scope.launch { drawerState.close() }
+                    performSignOut()
+                }
+            )
+        }
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Living anime aurora light mesh + drifting snow/sakura petals
+            AuroraBackdrop()
+            SnowOverlay(enabled = snowEnabled, mode = skyMode, flakeCount = 26)
+
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                snackbarHost = { SnackbarHost(snackbarHostState) }
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    if (selectedDestination != OpenwillDestination.CHAT) {
+                        // Minimalist obsidian frosted top bar for secondary tools with 1-tap return to Chat
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xD90A0D14))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                    Icon(Icons.Outlined.Menu, contentDescription = stringResource(R.string.cd_open_drawer), tint = FrostWhite)
+                                }
+                                IconButton(onClick = { vm.selectDestination(OpenwillDestination.CHAT) }) {
+                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.cd_back), tint = FrostWhite)
+                                }
+                                Text(
+                                    text = selectedDestination.label,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = FrostWhite,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                        when (selectedDestination) {
+                            OpenwillDestination.CHAT -> OpenwillChatScreen(
+                                vm = vm,
+                                messages = threadMessages,
+                                attachments = draftAttachments,
+                                availableModels = availableModels,
+                                skills = skills,
+                                activeSkillIds = activeSkillIds,
+                                activeModelId = activeModelId,
+                                activeProviderId = activeProviderId,
+                                activeModelLabel = vm.activeModelLabel(),
+                                aiBusy = aiBusy,
+                                streamingText = aiStreamingText,
+                                activeToolStatus = activeToolStatus,
+                                aiError = aiError,
+                                onOpenDrawer = { scope.launch { drawerState.open() } }
+                            )
+                            OpenwillDestination.FILES -> CodeEditorScreen(
+                                vm = vm,
+                                workspaces = workspaces,
+                                activeWorkspace = activeWorkspace,
+                                files = files,
+                                activeFile = activeFile,
+                                editorDraft = editorDraft,
+                                isDirty = isDirty,
+                                fontSizeSp = fontSizeSp,
+                                offlineMode = offlineMode,
+                                pendingSyncCount = pendingSyncCount
+                            )
+                            OpenwillDestination.TOOLS -> TerminalScreen(
+                                vm = vm,
+                                activeWorkspace = activeWorkspace,
+                                files = files,
+                                commits = commits,
+                                extensions = extensions,
+                                lines = terminalLines
+                            )
+                            OpenwillDestination.STUDIO -> ThreeStudioScreen(
+                                vm = vm,
+                                files = files,
+                                preset = studioPreset,
+                                playing = studioPlaying,
+                                fps = studioFps,
+                                durationSeconds = studioDuration,
+                                resolution = studioResolution,
+                                statusMessage = studioStatus,
+                                isExporting = studioExporting,
+                                exportProgress = studioExportProgress,
+                                exportedVideo = exportedVideo,
+                                studioMode = studioMode,
+                                selectedStudioFileName = selectedStudioFileName
+                            )
+                            OpenwillDestination.FLOW -> WorkflowScreen(
+                                vm = vm,
+                                userEmail = userEmail,
+                                isCloudAccount = isCloudAccount,
+                                accountBadgeLabel = accountBadgeLabel,
+                                activeWorkspace = activeWorkspace,
+                                tasks = tasks,
+                                providers = providers,
+                                activeProviderId = activeProviderId,
+                                activeModelId = activeModelId,
+                                fetchingModelsFor = fetchingModelsFor,
+                                providerTestResult = providerTestResult,
+                                skyMode = skyMode,
+                                snowEnabled = snowEnabled,
+                                offlineMode = offlineMode,
+                                pendingSyncCount = pendingSyncCount,
+                                isSyncing = isSyncing,
+                                auditPolicy = auditPolicy,
+                                lastAuditReport = lastAuditReport,
+                                onSelectAuditPolicy = { vm.setAuditPolicy(it) },
+                                onViewLastAudit = { vm.openLastAuditReport() },
+                                updateJsonUrl = updateJsonUrl,
+                                autoUpdateCheckEnabled = autoUpdateCheckEnabled,
+                                updateState = updateState,
+                                onSaveUpdateUrlAndCheck = { vm.saveUpdateJsonUrlAndCheck(it) },
+                                onToggleAutoUpdateCheck = { vm.setAutoUpdateCheckEnabled(it) },
+                                onReplayIntro = onReplayIntro,
+                                onUpgradeWithGoogle = upgradeWithGoogle,
+                                onSignOut = performSignOut
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val activePending = pendingSecurityAction
+    val sheetReport = activePending?.report ?: inspectedAuditReport
+    if (sheetReport != null) {
+        SecurityAuditGateSheet(
+            report = sheetReport,
+            policy = auditPolicy,
+            pendingAction = activePending,
+            onCancel = { vm.dismissSecurityAudit() },
+            onApproveAnyway = { vm.approvePendingSecurityAction() }
+        )
+    }
+
+    AppUpdateDialog(
+        state = updateState,
+        onStartDownload = { vm.startApkUpdateDownload() },
+        onCancelDownload = { vm.cancelApkUpdateDownload() },
+        onOpenInstallSettings = { vm.openInstallUnknownAppsSettings() },
+        onInstallNow = { vm.installDownloadedUpdate() },
+        onRetryCheck = { vm.checkForAppUpdate(silentIfCurrent = false) },
+        onDismiss = { vm.dismissUpdateDialog() }
+    )
+}
+
+@Composable
+private fun OpenwillHistoryDrawer(
+    threads: List<ChatThread>,
+    activeThreadId: String,
+    selectedDestination: OpenwillDestination,
+    snowEnabled: Boolean,
+    userEmail: String,
+    accountBadgeLabel: String,
+    onNewChat: () -> Unit,
+    onSelectThread: (String) -> Unit,
+    onTogglePin: (ChatThread) -> Unit,
+    onDeleteThread: (String) -> Unit,
+    onNavigate: (OpenwillDestination) -> Unit,
+    onToggleSnow: (Boolean) -> Unit,
+    onSignOut: () -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    val nowMs = remember { System.currentTimeMillis() }
+    val dayMs = 24L * 60L * 60L * 1000L
+
+    val filtered = remember(threads, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) threads
+        else threads.filter { it.title.lowercase().contains(q) || it.preview.lowercase().contains(q) }
+    }
+    val pinned = remember(filtered) { filtered.filter { it.pinned } }
+    val today = remember(filtered) {
+        filtered.filter {
+            val ts = it.updatedAt?.toDate()?.time ?: it.updatedAtMillis
+            !it.pinned && (nowMs - ts) < dayMs
+        }
+    }
+    val earlier = remember(filtered) {
+        filtered.filter {
+            val ts = it.updatedAt?.toDate()?.time ?: it.updatedAtMillis
+            !it.pinned && (nowMs - ts) >= dayMs
+        }
+    }
+
+    ModalDrawerSheet(
+        drawerContainerColor = VeloBgElevated.copy(alpha = 0.98f),
+        modifier = Modifier
+            .widthIn(max = 320.dp)
+            .safeDrawingPadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Editorial Anime Header + Crisp Porcelain New Chat pill
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = VeloSurface,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)),
+                modifier = Modifier.fillMaxWidth().height(76.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Image(
+                        painter = painterResource(R.drawable.img_anime_studio_hero_1797998078324),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Brush.horizontalGradient(listOf(Color(0xE0080A0F), Color(0x6B080A0F))))
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xB30D1017),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.AcUnit, contentDescription = null, tint = FrostWhite, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = FrostWhite
+                            )
+                            Text(
+                                text = "Studio",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VeloTextSecondary
+                            )
+                        }
+                        Surface(
+                            onClick = onNewChat,
+                            shape = RoundedCornerShape(999.dp),
+                            color = FrostWhite,
+                            modifier = Modifier.testTag("drawer_new_chat_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = null, tint = VeloOnAccent, modifier = Modifier.size(15.dp))
+                                Text("New", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = VeloOnAccent)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Smoked-glass Search Bar
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = VeloSurface,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Outlined.Search, contentDescription = null, tint = VeloTextMuted, modifier = Modifier.size(18.dp))
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                "Search chats...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = VeloTextMuted
+                            )
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                fontFamily = InterFamily,
+                                fontSize = 14.sp,
+                                color = FrostWhite
+                            ),
+                            cursorBrush = SolidColor(FrostWhite),
+                            modifier = Modifier.fillMaxWidth().testTag("drawer_search_input")
+                        )
+                    }
+                }
+            }
+
+            // Chat History Scroll List
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (pinned.isNotEmpty()) {
+                    item(key = "hdr_pinned") { DrawerSectionHeader("Pinned") }
+                    items(pinned, key = { "p_${it.id}" }) { thread ->
+                        ThreadDrawerRow(thread, thread.id == activeThreadId, onSelectThread, onTogglePin, onDeleteThread)
+                    }
+                }
+                if (today.isNotEmpty()) {
+                    item(key = "hdr_today") { DrawerSectionHeader("Today") }
+                    items(today, key = { "t_${it.id}" }) { thread ->
+                        ThreadDrawerRow(thread, thread.id == activeThreadId, onSelectThread, onTogglePin, onDeleteThread)
+                    }
+                }
+                if (earlier.isNotEmpty()) {
+                    item(key = "hdr_earlier") { DrawerSectionHeader("Earlier") }
+                    items(earlier, key = { "e_${it.id}" }) { thread ->
+                        ThreadDrawerRow(thread, thread.id == activeThreadId, onSelectThread, onTogglePin, onDeleteThread)
+                    }
+                }
+                if (filtered.isEmpty()) {
+                    item(key = "empty_history") {
+                        Text(
+                            text = if (searchQuery.isBlank()) "Your past conversations will appear here." else "No matching chats.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 16.dp)
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
+
+            // Compact secondary tools
+            DrawerSectionHeader("Studio & Tools")
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                DrawerToolItem(Icons.Outlined.ChatBubbleOutline, "Chat & Skills", selectedDestination == OpenwillDestination.CHAT) {
+                    onNavigate(OpenwillDestination.CHAT)
+                }
+                DrawerToolItem(Icons.Outlined.MovieCreation, "Video Studio (MP4)", selectedDestination == OpenwillDestination.STUDIO) {
+                    onNavigate(OpenwillDestination.STUDIO)
+                }
+                DrawerToolItem(Icons.Outlined.Code, "Files & Code", selectedDestination == OpenwillDestination.FILES) {
+                    onNavigate(OpenwillDestination.FILES)
+                }
+                DrawerToolItem(Icons.Outlined.Terminal, "Tools & Git", selectedDestination == OpenwillDestination.TOOLS) {
+                    onNavigate(OpenwillDestination.TOOLS)
+                }
+                DrawerToolItem(Icons.Outlined.Settings, "APIs, Tasks & Sky", selectedDestination == OpenwillDestination.FLOW) {
+                    onNavigate(OpenwillDestination.FLOW)
+                }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
+
+            // Quick Sky Toggle + Account Footer
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.AcUnit, contentDescription = null, tint = VeloTextSecondary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Sakura & Snow", style = MaterialTheme.typography.bodyMedium, color = FrostWhite, modifier = Modifier.weight(1f))
+                Switch(checked = snowEnabled, onCheckedChange = onToggleSnow)
+            }
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = VeloSurface,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = userEmail.ifBlank { "Guest" },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = FrostWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = accountBadgeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = VeloTextSecondary
+                        )
+                    }
+                    IconButton(onClick = onSignOut) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.Logout,
+                            contentDescription = stringResource(R.string.sign_out),
+                            tint = VeloTextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerSectionHeader(label: String) {
+    Text(
+        text = label.uppercase(),
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+        color = VeloTextMuted,
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+    )
+}
+
+@Composable
+private fun ThreadDrawerRow(
+    thread: ChatThread,
+    selected: Boolean,
+    onSelect: (String) -> Unit,
+    onTogglePin: (ChatThread) -> Unit,
+    onDelete: (String) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) VeloSurfaceHigh else Color.Transparent,
+        border = if (selected) BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)) else null,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onSelect(thread.id) }
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = thread.title.ifBlank { "New chat" },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (selected) FrostWhite else VeloTextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = { onTogglePin(thread) }) {
+                Icon(
+                    Icons.Outlined.PushPin,
+                    contentDescription = if (thread.pinned) "Unpin chat" else "Pin chat",
+                    tint = if (thread.pinned) VeloAmber else VeloTextMuted,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            IconButton(onClick = { onDelete(thread.id) }) {
+                Icon(
+                    Icons.Outlined.DeleteOutline,
+                    contentDescription = stringResource(R.string.cd_delete),
+                    tint = VeloTextMuted,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerToolItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) VeloSurfaceHigh else Color.Transparent,
+        border = if (selected) BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)) else null,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) FrostWhite else VeloTextSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (selected) FrostWhite else VeloTextSecondary
+            )
+        }
+    }
+}

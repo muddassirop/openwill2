@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-velocode-d9fcb963-1f12-40f0-a3a6-9a4c8a7efe39</string>
+    <string name="recaptcha_site_key" translatable="false">6Lf3r04uAAAAAKbMwaY-6PvS0ye3WqRBd8vZ6NMI</string>
+</resources>

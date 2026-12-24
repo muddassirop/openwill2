@@ -1,0 +1,388 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidMemberList(list) {
+      return list is list && list.size() >= 1 && list.size() <= 20 && list[0] is string;
+    }
+
+    function isValidEmailList(list) {
+      return list is list && list.size() <= 20 && (list.size() == 0 || list[0] is string);
+    }
+
+    function isValidWorkspace(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+        data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 60 &&
+        data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 24 &&
+        data.inviteCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidMemberList(data.memberUids) &&
+        isValidEmailList(data.memberEmails) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkspaceInvite(data) {
+      return data.workspaceId is string && isValidId(data.workspaceId) &&
+        data.workspaceName is string && data.workspaceName.size() >= 1 && data.workspaceName.size() <= 80 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidCodeFile(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.workspaceId is string && isValidId(data.workspaceId) &&
+        isValidMemberList(data.memberUids) &&
+        data.path is string && data.path.size() >= 1 && data.path.size() <= 160 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+        data.content is string && data.content.size() <= 250000 &&
+        data.lastEditedBy is string && data.lastEditedBy.size() >= 1 && data.lastEditedBy.size() <= 128 &&
+        data.lastEditedByName is string && data.lastEditedByName.size() >= 1 && data.lastEditedByName.size() <= 80 &&
+        data.version is int && data.version >= 1 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGitCommit(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.workspaceId is string && isValidId(data.workspaceId) &&
+        isValidMemberList(data.memberUids) &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 200 &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 60 &&
+        data.hash is string && data.hash.size() >= 4 && data.hash.size() <= 40 &&
+        data.filesChanged is int && data.filesChanged >= 0 && data.filesChanged <= 1000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidChatMessage(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.workspaceId is string && isValidId(data.workspaceId) &&
+        isValidMemberList(data.memberUids) &&
+        data.role in ['user', 'assistant'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 32000 &&
+        data.providerLabel is string && data.providerLabel.size() >= 1 && data.providerLabel.size() <= 80 &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidDevTask(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.notes is string && data.notes.size() <= 600 &&
+        data.status in ['TODO', 'IN_PROGRESS', 'DONE'] &&
+        data.priority in ['LOW', 'MEDIUM', 'HIGH'] &&
+        data.workspaceId is string && data.workspaceId.size() <= 128 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidExtension(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.commandPrefix is string && data.commandPrefix.size() >= 1 && data.commandPrefix.size() <= 30 &&
+        data.description is string && data.description.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.scriptTemplate is string && data.scriptTemplate.size() <= 4000 &&
+        data.enabled is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProviderConfig(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.baseUrl is string && data.baseUrl.size() >= 8 && data.baseUrl.size() <= 300 &&
+        (data.baseUrl.matches('^https://.*') || data.baseUrl.matches('^http://.*')) &&
+        data.modelId is string && data.modelId.size() <= 120 &&
+        (!('models' in data) || (data.models is list && data.models.size() <= 100 && (data.models.size() == 0 || data.models[0] is string))) &&
+        data.protocol in ['OPENAI_COMPAT', 'OLLAMA', 'CUSTOM'] &&
+        data.enabled is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatThread(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.preview is string && data.preview.size() <= 200 &&
+        data.modelLabel is string && data.modelLabel.size() <= 100 &&
+        data.pinned is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidThreadMessage(data) {
+      return data.role in ['user', 'assistant'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 32000 &&
+        data.modelLabel is string && data.modelLabel.size() <= 100 &&
+        (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 10 && (data.attachments.size() == 0 || data.attachments[0] is string))) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // Direct lookup invite codes (never listable)
+    match /workspaceInvites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(inviteCode) &&
+        incoming().keys().hasAll(['workspaceId', 'workspaceName', 'ownerId', 'createdAt']) &&
+        incoming().keys().hasOnly(['workspaceId', 'workspaceName', 'ownerId', 'createdAt']) &&
+        isValidWorkspaceInvite(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        exists(/databases/$(database)/documents/workspaces/$(incoming().workspaceId)) &&
+        get(/databases/$(database)/documents/workspaces/$(incoming().workspaceId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(inviteCode) && existing().ownerId == request.auth.uid;
+    }
+
+    // Collaborative workspaces
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn() && isValidId(workspaceId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+        isValidId(workspaceId) &&
+        incoming().keys().hasAll(['ownerId', 'name', 'description', 'language', 'branch', 'inviteCode', 'memberUids', 'memberEmails', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'name', 'description', 'language', 'branch', 'inviteCode', 'memberUids', 'memberEmails', 'createdAt', 'updatedAt']) &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        request.auth.uid in incoming().memberUids;
+
+      allow update: if isSignedIn() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().inviteCode == existing().inviteCode &&
+        incoming().createdAt == existing().createdAt && (
+          // Action 1: Existing member updates metadata/branch
+          (request.auth.uid in existing().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'language', 'branch', 'updatedAt'])) ||
+          // Action 2: Owner updates members list
+          (request.auth.uid == existing().ownerId &&
+            incoming().ownerId in incoming().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberEmails', 'updatedAt'])) ||
+          // Action 3: Join via existing workspaceInvite document (adds only self)
+          (!(request.auth.uid in existing().memberUids) &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberEmails', 'updatedAt']) &&
+            exists(/databases/$(database)/documents/workspaceInvites/$(existing().inviteCode)))
+        );
+
+      allow delete: if isSignedIn() && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+
+      // Collaborative source files
+      match /files/{fileId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(fileId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(workspaceId) && isValidId(fileId) &&
+          incoming().keys().hasAll(['ownerId', 'workspaceId', 'memberUids', 'path', 'name', 'language', 'content', 'lastEditedBy', 'lastEditedByName', 'version', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'workspaceId', 'memberUids', 'path', 'name', 'language', 'content', 'lastEditedBy', 'lastEditedByName', 'version', 'createdAt', 'updatedAt']) &&
+          isValidCodeFile(incoming()) &&
+          incoming().workspaceId == workspaceId &&
+          incoming().lastEditedBy == request.auth.uid &&
+          request.auth.uid in incoming().memberUids &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.memberUids &&
+          incoming().ownerId == get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId;
+
+        allow update: if isSignedIn() &&
+          isValidId(workspaceId) && isValidId(fileId) &&
+          isValidCodeFile(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt && (
+            (request.auth.uid in existing().memberUids &&
+              incoming().lastEditedBy == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['path', 'name', 'language', 'content', 'lastEditedBy', 'lastEditedByName', 'version', 'updatedAt'])) ||
+            (request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.memberUids &&
+              incoming().memberUids.hasAll(get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.memberUids) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+          );
+
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(fileId) && request.auth.uid in existing().memberUids;
+      }
+
+      // Workspace git commits
+      match /gitCommits/{commitId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(commitId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(workspaceId) && isValidId(commitId) &&
+          incoming().keys().hasAll(['ownerId', 'workspaceId', 'memberUids', 'message', 'authorUid', 'authorName', 'branch', 'hash', 'filesChanged', 'createdAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'workspaceId', 'memberUids', 'message', 'authorUid', 'authorName', 'branch', 'hash', 'filesChanged', 'createdAt']) &&
+          isValidGitCommit(incoming()) &&
+          incoming().workspaceId == workspaceId &&
+          incoming().authorUid == request.auth.uid &&
+          request.auth.uid in incoming().memberUids &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.memberUids &&
+          incoming().ownerId == get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId;
+
+        allow update: if isSignedIn() &&
+          isValidId(workspaceId) && isValidId(commitId) &&
+          isValidGitCommit(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().createdAt == existing().createdAt &&
+          request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.memberUids &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids']);
+
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(commitId) &&
+          (existing().ownerId == request.auth.uid || existing().authorUid == request.auth.uid);
+      }
+
+      // Collaborative AI pair-programming messages
+      match /chatMessages/{messageId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(messageId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(workspaceId) && isValidId(messageId) &&
+          incoming().keys().hasAll(['ownerId', 'workspaceId', 'memberUids', 'role', 'content', 'providerLabel', 'authorUid', 'authorName', 'createdAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'workspaceId', 'memberUids', 'role', 'content', 'providerLabel', 'authorUid', 'authorName', 'createdAt']) &&
+          isValidChatMessage(incoming()) &&
+          incoming().workspaceId == workspaceId &&
+          incoming().authorUid == request.auth.uid &&
+          request.auth.uid in incoming().memberUids &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.memberUids &&
+          incoming().ownerId == get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId;
+
+        allow update: if isSignedIn() &&
+          isValidId(workspaceId) && isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().createdAt == existing().createdAt &&
+          request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.memberUids &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids']);
+
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(messageId) &&
+          (existing().ownerId == request.auth.uid || existing().authorUid == request.auth.uid);
+      }
+    }
+
+    // User-scoped daily development tasks
+    match /users/{userId}/tasks/{taskId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(taskId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() && request.auth.uid == userId &&
+        isValidId(taskId) &&
+        incoming().keys().hasAll(['title', 'notes', 'status', 'priority', 'workspaceId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'notes', 'status', 'priority', 'workspaceId', 'createdAt', 'updatedAt']) &&
+        isValidDevTask(incoming());
+
+      allow update: if isSignedIn() && request.auth.uid == userId &&
+        isValidId(taskId) &&
+        isValidDevTask(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'status', 'priority', 'workspaceId', 'updatedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(taskId);
+    }
+
+    // User-scoped terminal extensions
+    match /users/{userId}/extensions/{extensionId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(extensionId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() && request.auth.uid == userId &&
+        isValidId(extensionId) &&
+        incoming().keys().hasAll(['name', 'commandPrefix', 'description', 'category', 'scriptTemplate', 'enabled', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'commandPrefix', 'description', 'category', 'scriptTemplate', 'enabled', 'createdAt', 'updatedAt']) &&
+        isValidExtension(incoming());
+
+      allow update: if isSignedIn() && request.auth.uid == userId &&
+        isValidId(extensionId) &&
+        isValidExtension(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'commandPrefix', 'description', 'category', 'scriptTemplate', 'enabled', 'updatedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(extensionId);
+    }
+
+    // User-scoped custom AI provider metadata (API keys stay local-only on device)
+    match /users/{userId}/providers/{providerId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(providerId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() && request.auth.uid == userId &&
+        isValidId(providerId) &&
+        incoming().keys().hasAll(['name', 'baseUrl', 'modelId', 'protocol', 'enabled', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'baseUrl', 'modelId', 'models', 'protocol', 'enabled', 'createdAt', 'updatedAt']) &&
+        isValidProviderConfig(incoming());
+
+      allow update: if isSignedIn() && request.auth.uid == userId &&
+        isValidId(providerId) &&
+        isValidProviderConfig(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'baseUrl', 'modelId', 'models', 'protocol', 'enabled', 'updatedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(providerId);
+    }
+
+    // User-scoped ChatGPT-style conversation threads & messages
+    match /users/{userId}/threads/{threadId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(threadId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() && request.auth.uid == userId &&
+        isValidId(threadId) &&
+        incoming().keys().hasAll(['title', 'preview', 'modelLabel', 'pinned', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'preview', 'modelLabel', 'pinned', 'createdAt', 'updatedAt']) &&
+        isValidChatThread(incoming());
+
+      allow update: if isSignedIn() && request.auth.uid == userId &&
+        isValidId(threadId) &&
+        isValidChatThread(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'preview', 'modelLabel', 'pinned', 'updatedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(threadId);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(threadId) && isValidId(messageId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() && request.auth.uid == userId &&
+          isValidId(threadId) && isValidId(messageId) &&
+          incoming().keys().hasAll(['role', 'content', 'modelLabel', 'createdAt']) &&
+          incoming().keys().hasOnly(['role', 'content', 'modelLabel', 'attachments', 'createdAt']) &&
+          isValidThreadMessage(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(threadId) && isValidId(messageId);
+      }
+    }
+  }
+}

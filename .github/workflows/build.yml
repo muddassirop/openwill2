@@ -1,0 +1,167 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "version.json"
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute next versionCode & versionName
+        id: version
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          CURRENT_CODE=0
+          if [ -f version.json ]; then
+            CURRENT_CODE=$(jq -r '.latestVersionCode // 0' version.json)
+          fi
+          NEXT_CODE=$((CURRENT_CODE + 1))
+          if [ "$RUN_NUMBER" -gt "$NEXT_CODE" ]; then
+            NEXT_CODE="$RUN_NUMBER"
+          fi
+          VERSION_NAME="1.0.${NEXT_CODE}"
+          TAG_NAME="v${VERSION_NAME}"
+          echo "version_code=${NEXT_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Building Openwill versionCode=${NEXT_CODE} (${VERSION_NAME})"
+
+      - name: Apply versionCode and versionName to Gradle build
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          sed -i -E "s/versionCode = [0-9]+/versionCode = ${VERSION_CODE}/" app/build.gradle.kts
+          sed -i -E "s/versionName = \"[^\"]+\"/versionName = \"${VERSION_NAME}\"/" app/build.gradle.kts
+
+      - name: Prepare signing keystore
+        id: signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "apk_path=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Release keystore secrets (RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) are not set. Building debug APK. Set those secrets for consistent in-place Android updates."
+            if [ ! -f debug.keystore ]; then
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "apk_path=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build Android APK
+        env:
+          BUILD_MODE: ${{ steps.signing.outputs.mode }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+        run: |
+          if [ "$BUILD_MODE" = "release" ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            ./gradlew assembleDebug --no-daemon
+          fi
+
+      - name: Rename APK for Release
+        id: apk
+        env:
+          SRC_APK: ${{ steps.signing.outputs.apk_path }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          TAG_NAME: ${{ steps.version.outputs.tag_name }}
+        run: |
+          ASSET_NAME="openwill-v${VERSION_CODE}.apk"
+          mkdir -p dist
+          cp "$SRC_APK" "dist/${ASSET_NAME}"
+          echo "asset_name=${ASSET_NAME}" >> "$GITHUB_OUTPUT"
+          echo "asset_path=dist/${ASSET_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG_NAME}/${ASSET_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Collect release notes from latest commit
+        id: notes
+        run: |
+          MSG=$(git log -1 --pretty=%s)
+          EOF_TAG="EOF_$(openssl rand -hex 8)"
+          {
+            echo "text<<${EOF_TAG}"
+            echo "$MSG"
+            echo "$EOF_TAG"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release and upload APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag_name }}
+          name: "Openwill ${{ steps.version.outputs.version_name }}"
+          body: ${{ steps.notes.outputs.text }}
+          files: ${{ steps.apk.outputs.asset_path }}
+          generate_release_notes: true
+
+      - name: Update version.json in repository
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          APK_URL: ${{ steps.apk.outputs.apk_url }}
+          RELEASE_NOTES: ${{ steps.notes.outputs.text }}
+        run: |
+          jq -n \
+            --argjson code "$VERSION_CODE" \
+            --arg name "$VERSION_NAME" \
+            --arg url "$APK_URL" \
+            --arg notes "$RELEASE_NOTES" \
+            '{latestVersionCode: $code, latestVersionName: $name, apkUrl: $url, releaseNotes: $notes}' \
+            > version.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          if git diff --cached --quiet; then
+            echo "version.json unchanged."
+          else
+            git commit -m "chore: update version.json to v${VERSION_NAME} [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

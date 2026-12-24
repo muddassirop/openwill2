@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Collaborative mobile coding workspace synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the workspace creator." },
+        "name": { "type": "string", "description": "Display name of the workspace." },
+        "description": { "type": "string", "description": "Brief workspace description." },
+        "language": { "type": "string", "description": "Primary language or stack." },
+        "branch": { "type": "string", "description": "Current active Git branch name." },
+        "inviteCode": { "type": "string", "description": "Shareable invite code to join this workspace." },
+        "memberUids": { "type": "array", "description": "Bounded list (max 20) of member Firebase Auth UIDs." },
+        "memberEmails": { "type": "array", "description": "Bounded list (max 20) of collaborator labels/emails." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerId", "name", "description", "language", "branch", "inviteCode", "memberUids", "memberEmails", "createdAt", "updatedAt"]
+    },
+    "WorkspaceInvite": {
+      "title": "WorkspaceInvite",
+      "description": "Direct-lookup invite record mapping an invite code to a workspace ID without list access.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "description": "Target workspace document ID." },
+        "workspaceName": { "type": "string", "description": "Display name shown when joining." },
+        "ownerId": { "type": "string", "description": "UID of workspace owner." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["workspaceId", "workspaceName", "ownerId", "createdAt"]
+    },
+    "CodeFile": {
+      "title": "CodeFile",
+      "description": "A source file inside a collaborative workspace with denormalized memberUids.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Workspace owner UID." },
+        "workspaceId": { "type": "string", "description": "Parent workspace ID." },
+        "memberUids": { "type": "array", "description": "Denormalized list of member UIDs for flat rule checks." },
+        "path": { "type": "string", "description": "Relative file path in workspace." },
+        "name": { "type": "string", "description": "File name including extension." },
+        "language": { "type": "string", "description": "Syntax highlighter language key." },
+        "content": { "type": "string", "description": "File text content." },
+        "lastEditedBy": { "type": "string", "description": "UID of last editor." },
+        "lastEditedByName": { "type": "string", "description": "Display name of last editor." },
+        "version": { "type": "integer", "description": "Monotonic file edit counter." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerId", "workspaceId", "memberUids", "path", "name", "language", "content", "lastEditedBy", "lastEditedByName", "version", "createdAt", "updatedAt"]
+    },
+    "GitCommit": {
+      "title": "GitCommit",
+      "description": "Recorded Git commit entry in a workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "workspaceId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "message": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "branch": { "type": "string" },
+        "hash": { "type": "string" },
+        "filesChanged": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "workspaceId", "memberUids", "message", "authorUid", "authorName", "branch", "hash", "filesChanged", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "AI pair-programming message synced in real time within a workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "workspaceId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string" },
+        "providerLabel": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "workspaceId", "memberUids", "role", "content", "providerLabel", "authorUid", "authorName", "createdAt"]
+    },
+    "DevTask": {
+      "title": "DevTask",
+      "description": "Personal daily development workflow task.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["TODO", "IN_PROGRESS", "DONE"] },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "workspaceId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "notes", "status", "priority", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "TerminalExtension": {
+      "title": "TerminalExtension",
+      "description": "Custom terminal extension/macro registered by the user.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "commandPrefix": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "scriptTemplate": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "commandPrefix", "description", "category", "scriptTemplate", "enabled", "createdAt", "updatedAt"]
+    },
+    "CustomProviderConfig": {
+      "title": "CustomProviderConfig",
+      "description": "Non-secret metadata for a user-configured AI provider endpoint. API keys are stored strictly on-device.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "baseUrl": { "type": "string" },
+        "modelId": { "type": "string" },
+        "models": { "type": "array", "description": "Auto-discovered or manually added model IDs (max 100)." },
+        "protocol": { "type": "string", "enum": ["OPENAI_COMPAT", "OLLAMA", "CUSTOM"] },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "baseUrl", "modelId", "protocol", "enabled", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "User-isolated conversation thread displayed in the Chat History drawer.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "preview": { "type": "string" },
+        "modelLabel": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "preview", "modelLabel", "pinned", "createdAt", "updatedAt"]
+    },
+    "ThreadMessage": {
+      "title": "ThreadMessage",
+      "description": "Individual message inside a user's conversation thread.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string" },
+        "modelLabel": { "type": "string" },
+        "attachments": { "type": "array", "description": "Optional display names of uploaded media/files (max 10)." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "content", "modelLabel", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Collaborative coding workspaces owned by ownerId and shared with memberUids."
+    },
+    "/workspaceInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/WorkspaceInvite" },
+      "description": "Lookup documents allowing authenticated users with a valid invite code to resolve and join a workspace."
+    },
+    "/workspaces/{workspaceId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/CodeFile" },
+      "description": "Real-time collaborative source files inside a workspace."
+    },
+    "/workspaces/{workspaceId}/gitCommits/{commitId}": {
+      "schema": { "$ref": "#/entities/GitCommit" },
+      "description": "Git commit log entries for a workspace."
+    },
+    "/workspaces/{workspaceId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Shared AI pair-programming messages for a workspace."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/DevTask" },
+      "description": "User-isolated daily development workflow tasks."
+    },
+    "/users/{userId}/extensions/{extensionId}": {
+      "schema": { "$ref": "#/entities/TerminalExtension" },
+      "description": "User-isolated terminal extensions and command macros."
+    },
+    "/users/{userId}/providers/{providerId}": {
+      "schema": { "$ref": "#/entities/CustomProviderConfig" },
+      "description": "User-isolated custom AI provider metadata (no API keys stored in Firestore)."
+    },
+    "/users/{userId}/threads/{threadId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "User-isolated conversation threads for Chat History."
+    },
+    "/users/{userId}/threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ThreadMessage" },
+      "description": "Messages inside a user-isolated conversation thread."
+    }
+  }
+}
