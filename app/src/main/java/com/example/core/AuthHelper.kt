@@ -23,6 +23,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 tailrec fun Context?.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -77,18 +78,25 @@ fun attemptAutoSignIn(
 
     scope.launch {
         try {
-            val googleIdOption = GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(true)
-                .setServerClientId(clientId)
-                .setAutoSelectEnabled(true)
-                .build()
-            val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleIdOption)
-                .build()
-            val cred = credentialManager.getCredential(activity, request).credential
-            if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+            val completed = withTimeoutOrNull(4_000L) {
+                val googleIdOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(true)
+                    .setServerClientId(clientId)
+                    .setAutoSelectEnabled(true)
+                    .build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(googleIdOption)
+                    .build()
+                val cred = credentialManager.getCredential(activity, request).credential
+                if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
+                    auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                    true
+                } else {
+                    false
+                }
+            }
+            if (completed == true) {
                 onAuthSuccess()
             } else {
                 onUnauthenticated()
@@ -156,7 +164,9 @@ fun signOut(
     scope.launch {
         withContext(NonCancellable) {
             try {
-                credentialManager?.clearCredentialState(ClearCredentialStateRequest())
+                withTimeoutOrNull(3_000L) {
+                    credentialManager?.clearCredentialState(ClearCredentialStateRequest())
+                }
             } catch (t: Throwable) {
                 Log.w("Auth", "Failed to clear credential state: ${t.message}")
             } finally {

@@ -18,9 +18,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -66,6 +73,14 @@ fun KatanaStartupSplash(
     modifier: Modifier = Modifier
 ) {
     val progress = remember { Animatable(0f) }
+    val latestOnFinished by rememberUpdatedState(onFinished)
+    var didFinish by remember { mutableStateOf(false) }
+    val finishOnce: () -> Unit = {
+        if (!didFinish) {
+            didFinish = true
+            latestOnFinished()
+        }
+    }
 
     val shards = remember {
         val colors = listOf(FrostWhite, FrostWhite, VeloCyan, VeloRose)
@@ -81,12 +96,27 @@ fun KatanaStartupSplash(
         }
     }
 
+    // Independent wall-clock safeguard: never stay on splash even if frame callbacks pause
     LaunchedEffect(Unit) {
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 2350, easing = LinearEasing)
-        )
-        onFinished()
+        delay(1_500L)
+        finishOnce()
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            withTimeoutOrNull(1_450L) {
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 1_350, easing = LinearEasing)
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // Fall through to finishOnce
+        } finally {
+            finishOnce()
+        }
     }
 
     val p = progress.value
@@ -125,7 +155,7 @@ fun KatanaStartupSplash(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onFinished
+                onClick = finishOnce
             )
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -184,8 +214,8 @@ fun KatanaStartupSplash(
                 val topHalfClip = Path().apply {
                     moveTo(slashStart.x, slashStart.y)
                     lineTo(slashEnd.x, slashEnd.y)
-                    lineTo(-w, -h)
-                    lineTo(w * 2f, -h)
+                    lineTo(-w * 0.25f, -h * 0.25f)
+                    lineTo(w * 1.25f, -h * 0.25f)
                     close()
                 }
                 translate(left = nx * driftDist, top = ny * driftDist) {
@@ -200,8 +230,8 @@ fun KatanaStartupSplash(
                 val botHalfClip = Path().apply {
                     moveTo(slashStart.x, slashStart.y)
                     lineTo(slashEnd.x, slashEnd.y)
-                    lineTo(-w, h * 2f)
-                    lineTo(w * 2f, h * 2f)
+                    lineTo(-w * 0.25f, h * 1.25f)
+                    lineTo(w * 1.25f, h * 1.25f)
                     close()
                 }
                 translate(left = -nx * driftDist, top = -ny * driftDist) {

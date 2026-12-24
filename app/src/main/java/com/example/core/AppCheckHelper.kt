@@ -15,19 +15,34 @@ private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
+private fun hasGoogleAppId(context: Context): Boolean =
+    runCatching {
+        val appCtx = context.applicationContext
+        val resId = appCtx.resources.getIdentifier("google_app_id", "string", appCtx.packageName)
+        resId != 0 && appCtx.getString(resId).isNotBlank()
+    }.getOrDefault(false)
+
 fun isFirebaseInitialized(context: Context): Boolean =
     runCatching {
-        if (FirebaseApp.getApps(context.applicationContext).isNotEmpty()) {
+        val appCtx = context.applicationContext
+        if (FirebaseApp.getApps(appCtx).isNotEmpty()) {
             true
+        } else if (!hasGoogleAppId(appCtx)) {
+            false
         } else {
-            FirebaseApp.initializeApp(context.applicationContext) != null
+            FirebaseApp.initializeApp(appCtx) != null
         }
     }.getOrDefault(false)
 
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
-        val app = if (FirebaseApp.getApps(context).isEmpty()) {
-            FirebaseApp.initializeApp(context)
+        val appCtx = context.applicationContext
+        if (FirebaseApp.getApps(appCtx).isEmpty() && !hasGoogleAppId(appCtx)) {
+            Log.w(TAG, "Firebase config missing (no google_app_id); skipping App Check init.")
+            return
+        }
+        val app = if (FirebaseApp.getApps(appCtx).isEmpty()) {
+            FirebaseApp.initializeApp(appCtx)
         } else {
             FirebaseApp.getInstance()
         }

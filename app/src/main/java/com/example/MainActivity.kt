@@ -88,6 +88,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -127,45 +128,95 @@ import com.example.ui.theme.VeloTextMuted
 import com.example.ui.theme.VeloTextSecondary
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
+    private val firebaseInitCompleted = MutableStateFlow(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // CRITICAL: Configure App Check with launch intent BEFORE setContent, ViewModels, or Firebase calls
-        configureAppCheck(this, intent)
-
         enableEdgeToEdge()
+
+        // Configure Firebase & App Check strictly off the main thread with a hard timeout
+        // so onCreate() and the first frame never block or stall on startup.
+        val appContext = applicationContext
+        val launchIntent = intent
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                withTimeoutOrNull(3_500L) {
+                    configureAppCheck(appContext, launchIntent)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Continue cleanly in local/offline mode
+            } finally {
+                firebaseInitCompleted.value = true
+            }
+        }
+
         setContent {
             VeloCodeTheme {
-                OpenwillRoot()
+                val initDone by firebaseInitCompleted.collectAsStateWithLifecycle()
+                OpenwillRoot(firebaseInitDone = initDone)
             }
         }
     }
 }
 
 @Composable
-private fun OpenwillRoot() {
+private fun OpenwillRoot(firebaseInitDone: Boolean) {
     val context = LocalContext.current
     val keyStore = remember(context) { LocalKeyStore(context) }
 
-    val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
-    var currentUser by remember(firebaseAuth) { mutableStateOf(runCatching { firebaseAuth?.currentUser }.getOrNull()) }
+    var firebaseAuth by remember { mutableStateOf<FirebaseAuth?>(null) }
+    var currentUser by remember { mutableStateOf<com.google.firebase.auth.FirebaseUser?>(null) }
     var localSessionMode by remember { mutableStateOf(keyStore.getLocalSessionMode()) }
     var localEmail by remember { mutableStateOf(keyStore.getLocalProfileEmail()) }
     var showKatanaIntro by remember { mutableStateOf(true) }
 
+    // Hard independent safeguard: always dismiss opening splash within ~1.75s
+    LaunchedEffect(showKatanaIntro) {
+        if (showKatanaIntro) {
+            delay(1_750L)
+            showKatanaIntro = false
+        }
+    }
+
+    // Resolve FirebaseAuth off the main thread once background init finishes (or times out)
+    LaunchedEffect(firebaseInitDone) {
+        if (!firebaseInitDone) return@LaunchedEffect
+        val resolved = withContext(Dispatchers.IO) {
+            try {
+                withTimeoutOrNull(2_000L) {
+                    safeFirebaseAuth(context.applicationContext)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        firebaseAuth = resolved
+        currentUser = runCatching { resolved?.currentUser }.getOrNull()
+    }
+
     DisposableEffect(firebaseAuth) {
-        if (firebaseAuth == null) {
+        val authInstance = firebaseAuth
+        if (authInstance == null) {
             onDispose {}
         } else {
             val listener = FirebaseAuth.AuthStateListener { auth ->
                 currentUser = runCatching { auth.currentUser }.getOrNull()
             }
-            runCatching { firebaseAuth.addAuthStateListener(listener) }
-            onDispose { runCatching { firebaseAuth.removeAuthStateListener(listener) } }
+            runCatching { authInstance.addAuthStateListener(listener) }
+            onDispose { runCatching { authInstance.removeAuthStateListener(listener) } }
         }
     }
 
@@ -332,16 +383,18 @@ private fun OpenwillAppShell(
         }
     }
 
-    // Automatic GitHub update check when the app opens (deferred & safely guarded)
+    // Automatic GitHub update check when the app opens (strictly background & timed out at 5s)
     LaunchedEffect(autoUpdateCheckEnabled, updateJsonUrl) {
         if (autoUpdateCheckEnabled && updateJsonUrl.isNotBlank()) {
             try {
-                delay(1200L)
-                vm.checkForAppUpdate(silentIfCurrent = true)
+                delay(1_500L)
+                withTimeoutOrNull(5_000L) {
+                    vm.checkForAppUpdate(silentIfCurrent = true)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
-                // Never crash on startup if auto-update fails
+                // Never block or crash startup if auto-update fails
             }
         }
     }
