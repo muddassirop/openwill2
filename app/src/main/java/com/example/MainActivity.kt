@@ -94,6 +94,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.core.LocalKeyStore
 import com.example.core.configureAppCheck
 import com.example.core.onGoogleSignInClicked
+import com.example.core.safeFirebaseAuth
 import com.example.core.signOut
 import com.example.data.ChatThread
 import com.example.ui.OpenwillDestination
@@ -124,9 +125,9 @@ import com.example.ui.theme.VeloSurface
 import com.example.ui.theme.VeloSurfaceHigh
 import com.example.ui.theme.VeloTextMuted
 import com.example.ui.theme.VeloTextSecondary
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -150,17 +151,22 @@ private fun OpenwillRoot() {
     val context = LocalContext.current
     val keyStore = remember(context) { LocalKeyStore(context) }
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
+    var currentUser by remember(firebaseAuth) { mutableStateOf(runCatching { firebaseAuth?.currentUser }.getOrNull()) }
     var localSessionMode by remember { mutableStateOf(keyStore.getLocalSessionMode()) }
     var localEmail by remember { mutableStateOf(keyStore.getLocalProfileEmail()) }
     var showKatanaIntro by remember { mutableStateOf(true) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    DisposableEffect(firebaseAuth) {
+        if (firebaseAuth == null) {
+            onDispose {}
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = runCatching { auth.currentUser }.getOrNull()
+            }
+            runCatching { firebaseAuth.addAuthStateListener(listener) }
+            onDispose { runCatching { firebaseAuth.removeAuthStateListener(listener) } }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -218,7 +224,7 @@ private fun OpenwillRoot() {
             else -> {
                 AuthScreen(
                     onGoogleAuthSuccess = {
-                        currentUser = Firebase.auth.currentUser
+                        currentUser = runCatching { firebaseAuth?.currentUser }.getOrNull()
                     },
                     onContinueGuest = {
                         keyStore.setLocalSessionMode(LocalKeyStore.SESSION_GUEST)
@@ -253,7 +259,7 @@ private fun OpenwillAppShell(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { runCatching { CredentialManager.create(context) }.getOrNull() }
 
     val vm: VeloCodeViewModel = viewModel(
         key = uid,
@@ -326,10 +332,17 @@ private fun OpenwillAppShell(
         }
     }
 
-    // Automatic GitHub update check when the app opens
+    // Automatic GitHub update check when the app opens (deferred & safely guarded)
     LaunchedEffect(autoUpdateCheckEnabled, updateJsonUrl) {
         if (autoUpdateCheckEnabled && updateJsonUrl.isNotBlank()) {
-            vm.checkForAppUpdate(silentIfCurrent = true)
+            try {
+                delay(1200L)
+                vm.checkForAppUpdate(silentIfCurrent = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Never crash on startup if auto-update fails
+            }
         }
     }
 
@@ -338,7 +351,7 @@ private fun OpenwillAppShell(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                vm.onAppResumedForUpdate()
+                runCatching { vm.onAppResumedForUpdate() }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -363,13 +376,18 @@ private fun OpenwillAppShell(
     }
 
     val upgradeWithGoogle: () -> Unit = {
-        onGoogleSignInClicked(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = { },
-            onAuthError = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
-            scope = scope
-        )
+        val cm = credentialManager
+        if (cm == null) {
+            scope.launch { snackbarHostState.showSnackbar("Google Sign-In is unavailable on this device.") }
+        } else {
+            onGoogleSignInClicked(
+                context = context,
+                credentialManager = cm,
+                onAuthSuccess = { },
+                onAuthError = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                scope = scope
+            )
+        }
     }
 
     ModalNavigationDrawer(

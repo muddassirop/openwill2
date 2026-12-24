@@ -4,11 +4,12 @@ import android.content.Context
 import com.example.R
 import com.example.core.OperationType
 import com.example.core.handleFirestoreError
+import com.example.core.isFirebaseInitialized
+import com.example.core.safeFirebaseAuth
 import com.example.studio.ThreeJsTemplates
 import com.example.studio.ThreePreset
-import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
-import com.google.firebase.auth.auth
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -30,31 +31,48 @@ import kotlin.random.Random
  * 2) Instant on-device Guest Mode / Local Email Profile via Room (zero Firebase Auth calls needed!)
  */
 class WorkspaceRepository(
-    private val db: FirebaseFirestore,
-    private val cacheDao: VeloCacheDao
+    private val dbOrNull: FirebaseFirestore?,
+    private val cacheDao: VeloCacheDao,
+    private val auth: FirebaseAuth? = null
 ) {
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        ),
-        VeloCodeDatabase.getInstance(context.applicationContext).cacheDao()
+        dbOrNull = safeFirestore(context),
+        cacheDao = VeloCodeDatabase.getInstance(context.applicationContext).cacheDao(),
+        auth = safeFirebaseAuth(context)
     )
 
-    private val auth = Firebase.auth
+    private val db: FirebaseFirestore
+        get() = dbOrNull ?: throw IllegalStateException("Cloud sync is unavailable without Firebase configuration.")
 
-    private fun isCloudSignedIn(): Boolean = auth.currentUser != null
+    private fun isCloudSignedIn(): Boolean =
+        dbOrNull != null && runCatching { auth?.currentUser != null }.getOrDefault(false)
 
     private fun requireUserId(): String =
-        auth.currentUser?.uid
+        runCatching { auth?.currentUser?.uid }.getOrNull()
             ?: throw IllegalStateException("Cloud sync requires Google Sign-In.")
 
     private fun currentUserName(): String =
-        auth.currentUser?.displayName?.takeIf { it.isNotBlank() }
-            ?: auth.currentUser?.email?.substringBefore("@")
-            ?: "Guest"
+        runCatching {
+            auth?.currentUser?.displayName?.takeIf { it.isNotBlank() }
+                ?: auth?.currentUser?.email?.substringBefore("@")
+        }.getOrNull() ?: "Guest"
 
     private fun currentUserEmail(): String =
-        auth.currentUser?.email.orEmpty().ifBlank { "guest@local" }
+        runCatching { auth?.currentUser?.email }.getOrNull().orEmpty().ifBlank { "guest@local" }
+
+    companion object {
+        private fun safeFirestore(context: Context): FirebaseFirestore? {
+            if (!isFirebaseInitialized(context)) return null
+            return try {
+                val appCtx = context.applicationContext
+                val resId = appCtx.resources.getIdentifier("firestore_database_id", "string", appCtx.packageName)
+                val dbId = if (resId != 0) appCtx.getString(resId).trim() else ""
+                if (dbId.isNotBlank()) FirebaseFirestore.getInstance(dbId) else FirebaseFirestore.getInstance()
+            } catch (_: Throwable) {
+                null
+            }
+        }
+    }
 
     private fun generateInviteCode(): String {
         val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -137,7 +155,7 @@ class WorkspaceRepository(
                         .firstOrNull()
                     if (fsErr == null && error is CancellationException) throw error
                     val ex = fsErr ?: (error as? Exception)
-                    if (ex != null && auth.currentUser?.uid == uid) {
+                    if (ex != null && auth?.currentUser?.uid == uid) {
                         handleFirestoreError(ex, OperationType.LIST, path)
                     }
                     throw error
@@ -183,7 +201,7 @@ class WorkspaceRepository(
                         .firstOrNull()
                     if (fsErr == null && error is CancellationException) throw error
                     val ex = fsErr ?: (error as? Exception)
-                    if (ex != null && auth.currentUser?.uid == uid) {
+                    if (ex != null && auth?.currentUser?.uid == uid) {
                         handleFirestoreError(ex, OperationType.LIST, path)
                     }
                     throw error
@@ -390,7 +408,7 @@ class WorkspaceRepository(
                         .firstOrNull()
                     if (fsErr == null && error is CancellationException) throw error
                     val ex = fsErr ?: (error as? Exception)
-                    if (ex != null && auth.currentUser?.uid == uid) {
+                    if (ex != null && auth?.currentUser?.uid == uid) {
                         handleFirestoreError(ex, OperationType.LIST, path)
                     }
                     throw error
@@ -598,7 +616,7 @@ class WorkspaceRepository(
                         .firstOrNull()
                     if (fsErr == null && error is CancellationException) throw error
                     val ex = fsErr ?: (error as? Exception)
-                    if (ex != null && auth.currentUser?.uid == uid) {
+                    if (ex != null && auth?.currentUser?.uid == uid) {
                         handleFirestoreError(ex, OperationType.LIST, "workspaces")
                     }
                     throw error
@@ -820,7 +838,7 @@ class WorkspaceRepository(
     }
 
     suspend fun saveFileContent(file: CodeFile, newContent: String, offlineMode: Boolean): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: "local"
+        val uid = runCatching { auth?.currentUser?.uid }.getOrNull() ?: "local"
         val nextVersion = file.version + 1L
         cacheDao.upsertFile(
             CachedFileEntity(

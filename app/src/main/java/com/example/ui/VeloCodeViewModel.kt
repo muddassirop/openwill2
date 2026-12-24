@@ -51,6 +51,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -175,6 +176,9 @@ class VeloCodeViewModel(
 
     private val _activeToolStatus = MutableStateFlow<String?>(null)
     val activeToolStatus: StateFlow<String?> = _activeToolStatus.asStateFlow()
+
+    private val _lastSentPrompt = MutableStateFlow("")
+    val lastSentPrompt: StateFlow<String> = _lastSentPrompt.asStateFlow()
 
     // =========================================================
     // PROVIDERS & MULTI-MODEL SELECTOR
@@ -441,28 +445,36 @@ class VeloCodeViewModel(
             return
         }
         if (_updateState.value is AppUpdateState.Checking || _updateState.value is AppUpdateState.Downloading) return
-        viewModelScope.launch {
-            _updateState.value = AppUpdateState.Checking
-            AppUpdateManager.checkForUpdate(url).fold(
-                onSuccess = { remote ->
-                    if (remote != null) {
-                        _updateState.value = AppUpdateState.Available(remote)
-                    } else {
-                        _updateState.value = AppUpdateState.UpToDate(
-                            currentVersionCode = com.example.BuildConfig.VERSION_CODE,
-                            currentVersionName = com.example.BuildConfig.VERSION_NAME
-                        )
-                        if (!silentIfCurrent) {
-                            _statusBanner.tryEmit("Openwill is already up to date (v${com.example.BuildConfig.VERSION_CODE}).")
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                _updateState.value = AppUpdateState.Checking
+                AppUpdateManager.checkForUpdate(url).fold(
+                    onSuccess = { remote ->
+                        if (remote != null) {
+                            _updateState.value = AppUpdateState.Available(remote)
+                        } else {
+                            _updateState.value = AppUpdateState.UpToDate(
+                                currentVersionCode = com.example.BuildConfig.VERSION_CODE,
+                                currentVersionName = com.example.BuildConfig.VERSION_NAME
+                            )
+                            if (!silentIfCurrent) {
+                                _statusBanner.tryEmit("Openwill is already up to date (v${com.example.BuildConfig.VERSION_CODE}).")
+                            }
                         }
+                    },
+                    onFailure = { ex ->
+                        val msg = ex.localizedMessage ?: "Failed to check for updates."
+                        _updateState.value = if (silentIfCurrent) AppUpdateState.Idle else AppUpdateState.Error(msg)
+                        if (!silentIfCurrent) _statusBanner.tryEmit(msg)
                     }
-                },
-                onFailure = { ex ->
-                    val msg = ex.localizedMessage ?: "Failed to check for updates."
-                    _updateState.value = if (silentIfCurrent) AppUpdateState.Idle else AppUpdateState.Error(msg)
-                    if (!silentIfCurrent) _statusBanner.tryEmit(msg)
-                }
-            )
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                val msg = t.localizedMessage ?: "Failed to check for updates."
+                Log.w(TAG, "Auto-update check failed safely: $msg")
+                _updateState.value = if (silentIfCurrent) AppUpdateState.Idle else AppUpdateState.Error(msg)
+            }
         }
     }
 
@@ -509,10 +521,12 @@ class VeloCodeViewModel(
     }
 
     fun onAppResumedForUpdate() {
-        val st = _updateState.value
-        if (st is AppUpdateState.NeedsInstallPermission && AppUpdateManager.canRequestPackageInstalls(appContext)) {
-            _updateState.value = AppUpdateState.ReadyToInstall(st.info, st.apkFile)
-            AppUpdateManager.launchPackageInstaller(appContext, st.apkFile)
+        runCatching {
+            val st = _updateState.value
+            if (st is AppUpdateState.NeedsInstallPermission && AppUpdateManager.canRequestPackageInstalls(appContext)) {
+                _updateState.value = AppUpdateState.ReadyToInstall(st.info, st.apkFile)
+                AppUpdateManager.launchPackageInstaller(appContext, st.apkFile)
+            }
         }
     }
 
@@ -695,12 +709,20 @@ class VeloCodeViewModel(
         _selectedDestination.value = OpenwillDestination.CHAT
     }
 
+    private fun mergeMessages(existing: List<ThreadMessage>, incoming: List<ThreadMessage>): List<ThreadMessage> {
+        if (incoming.isEmpty() && existing.isNotEmpty()) return existing
+        val map = LinkedHashMap<String, ThreadMessage>()
+        existing.forEach { map[it.id] = it }
+        incoming.forEach { map[it.id] = it }
+        return map.values.sortedBy { it.createdAtMillis }
+    }
+
     private fun attachThreadMessages(threadId: String) {
         threadMessagesJob?.cancel()
         threadMessagesJob = viewModelScope.launch {
             launch {
                 repository.observeCachedThreadMessages(threadId).collect { cached ->
-                    _threadMessages.value = cached
+                    _threadMessages.value = mergeMessages(_threadMessages.value, cached)
                 }
             }
             if (isCloudAccount && !_offlineMode.value) {
@@ -712,7 +734,11 @@ class VeloCodeViewModel(
                                 .firstOrNull()
                             if (fsErr == null && error is CancellationException) throw error
                         }
-                        .collect { _threadMessages.value = it }
+                        .collect { cloud ->
+                            if (cloud.isNotEmpty()) {
+                                _threadMessages.value = mergeMessages(_threadMessages.value, cloud)
+                            }
+                        }
                 }
             }
         }
@@ -770,6 +796,7 @@ class VeloCodeViewModel(
         if (text.isEmpty() && attachments.isEmpty()) return
 
         val effectivePrompt = text.ifEmpty { "Please analyze the attached file(s) and media." }
+        _lastSentPrompt.value = effectivePrompt
         val modelLabel = activeModelLabel()
         val customProvider = activeCustomProvider()
         val chosenModelId = _activeModelId.value
@@ -783,6 +810,7 @@ class VeloCodeViewModel(
             _aiBusy.value = true
             _aiError.value = null
             _aiStreamingText.value = ""
+            _activeToolStatus.value = "Connecting to $modelLabel…"
 
             try {
                 // Ensure thread exists
@@ -810,7 +838,8 @@ class VeloCodeViewModel(
                     }
                     .joinToString("\n") { "${if (it.role == "user") "User" else "Openwill"}: ${it.content.take(400)}" }
 
-                repository.saveThreadMessage(
+                // Show user bubble immediately even before Firestore confirms write
+                val savedUserMsg = repository.saveThreadMessage(
                     userId = userId,
                     threadId = threadId,
                     role = "user",
@@ -819,6 +848,7 @@ class VeloCodeViewModel(
                     attachments = attachmentLabels,
                     cloudEnabled = cloudOn
                 )
+                _threadMessages.value = mergeMessages(_threadMessages.value, listOf(savedUserMsg))
 
                 // Inject active user-equipped Skills cleanly into the model prompt
                 val activeSkills = (BuiltInSkills.ALL + _customSkills.value)
@@ -1045,7 +1075,7 @@ class VeloCodeViewModel(
                 }.trim()
 
                 if (combinedMessage.isNotBlank()) {
-                    repository.saveThreadMessage(
+                    val savedAiMsg = repository.saveThreadMessage(
                         userId = userId,
                         threadId = threadId,
                         role = "assistant",
@@ -1054,6 +1084,7 @@ class VeloCodeViewModel(
                         attachments = emptyList(),
                         cloudEnabled = cloudOn
                     )
+                    _threadMessages.value = mergeMessages(_threadMessages.value, listOf(savedAiMsg))
                     repository.updateThreadMeta(
                         userId = userId,
                         thread = currentThread,
@@ -1067,20 +1098,45 @@ class VeloCodeViewModel(
                 _aiStreamingText.value = ""
             } catch (e: TimeoutCancellationException) {
                 _activeToolStatus.value = null
-                _aiError.value = "Response timed out. Please try again."
+                _aiError.value = "$modelLabel timed out waiting for a reply. Tap Retry or switch models."
                 Log.e(TAG, "AI timeout", e)
             } catch (e: CancellationException) {
                 _activeToolStatus.value = null
                 throw e
             } catch (e: Exception) {
                 _activeToolStatus.value = null
-                _aiError.value = e.localizedMessage ?: "Something went wrong."
+                val rawErr = e.localizedMessage.orEmpty()
+                val friendlyErr = when {
+                    customProvider == null && (
+                        rawErr.contains("App Check", ignoreCase = true) ||
+                            rawErr.contains("FirebaseApp", ignoreCase = true) ||
+                            rawErr.contains("not initialized", ignoreCase = true) ||
+                            rawErr.contains("API key", ignoreCase = true) ||
+                            rawErr.contains("403", ignoreCase = true)
+                        ) -> "Built-in Gemini isn't available in this APK build. Add your API provider in Tasks & APIs → APIs & Models."
+                    else -> rawErr.ifBlank { "No response received from $modelLabel. Tap Retry or check your provider settings." }
+                }
+                _aiError.value = friendlyErr
                 Log.e(TAG, "AI error", e)
             } finally {
                 _activeToolStatus.value = null
                 _aiBusy.value = false
             }
         }
+    }
+
+    fun retryLastPrompt() {
+        val last = _lastSentPrompt.value.ifBlank {
+            _threadMessages.value.lastOrNull { it.role == "user" }?.content.orEmpty()
+        }
+        if (last.isNotBlank() && !_aiBusy.value) {
+            _aiError.value = null
+            sendChatMessage(last)
+        }
+    }
+
+    fun dismissAiError() {
+        _aiError.value = null
     }
 
     private fun formatToolStatus(call: AgentToolCall): String = when (call.tool) {

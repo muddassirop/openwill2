@@ -334,6 +334,99 @@ class AiEngine {
     private fun isRetryableProviderCode(code: Int): Boolean =
         code == 408 || code == 425 || code == 429 || code in 500..599
 
+    private fun extractCustomProviderText(raw: String, protocol: ProviderProtocol): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+
+        // Handle SSE streaming bodies (`data: {...}`) even when stream:false was ignored by a proxy
+        if (trimmed.startsWith("data:")) {
+            val sseBuilder = StringBuilder()
+            trimmed.lineSequence().forEach { line ->
+                val clean = line.trim()
+                if (!clean.startsWith("data:")) return@forEach
+                val chunk = clean.removePrefix("data:").trim()
+                if (chunk == "[DONE]" || chunk.isEmpty()) return@forEach
+                runCatching {
+                    val obj = JSONObject(chunk)
+                    val choices = obj.optJSONArray("choices")
+                    if (choices != null && choices.length() > 0) {
+                        val c0 = choices.getJSONObject(0)
+                        val delta = c0.optJSONObject("delta")
+                        val deltaText = delta?.optString("content").orEmpty()
+                        if (deltaText.isNotEmpty() && deltaText != "null") sseBuilder.append(deltaText)
+                        val msgText = c0.optJSONObject("message")?.optString("content").orEmpty()
+                        if (deltaText.isEmpty() && msgText.isNotEmpty() && msgText != "null") sseBuilder.append(msgText)
+                    } else if (obj.optString("type") == "content_block_delta") {
+                        val deltaText = obj.optJSONObject("delta")?.optString("text").orEmpty()
+                        if (deltaText.isNotEmpty()) sseBuilder.append(deltaText)
+                    } else if (obj.has("message")) {
+                        val c = obj.optJSONObject("message")?.optString("content").orEmpty()
+                        if (c.isNotEmpty()) sseBuilder.append(c)
+                    }
+                }
+            }
+            if (sseBuilder.isNotEmpty()) return sseBuilder.toString().trim()
+        }
+
+        val json = runCatching { JSONObject(trimmed) }.getOrNull()
+            ?: return ""
+
+        // Ollama
+        if (protocol == ProviderProtocol.OLLAMA) {
+            val msg = json.optJSONObject("message")?.optString("content").orEmpty()
+            if (msg.isNotBlank() && msg != "null") return msg.trim()
+            val resp = json.optString("response").orEmpty()
+            if (resp.isNotBlank() && resp != "null") return resp.trim()
+        }
+
+        // OpenAI-compatible choices[0].message.content (string, array, or reasoning_content fallback)
+        val choices = json.optJSONArray("choices")
+        if (choices != null && choices.length() > 0) {
+            val c0 = choices.optJSONObject(0)
+            val msgObj = c0?.optJSONObject("message")
+            val contentVal = msgObj?.opt("content")
+            val parsedContent = when (contentVal) {
+                is JSONArray -> buildString {
+                    for (i in 0 until contentVal.length()) {
+                        val block = contentVal.optJSONObject(i)
+                        val textPart = block?.optString("text").orEmpty()
+                        if (textPart.isNotBlank() && textPart != "null") append(textPart)
+                    }
+                }
+                is String -> contentVal
+                else -> ""
+            }.trim()
+            if (parsedContent.isNotEmpty() && parsedContent != "null") return parsedContent
+
+            val choiceText = c0?.optString("text").orEmpty().trim()
+            if (choiceText.isNotEmpty() && choiceText != "null") return choiceText
+
+            val reasoning = msgObj?.optString("reasoning_content").orEmpty()
+                .ifBlank { msgObj?.optString("reasoning").orEmpty() }.trim()
+            if (reasoning.isNotEmpty() && reasoning != "null") return reasoning
+        }
+
+        // Anthropic native /v1/messages response: { "content": [ { "type": "text", "text": "..." } ] }
+        val topContent = json.optJSONArray("content")
+        if (topContent != null && topContent.length() > 0) {
+            val anthropicText = buildString {
+                for (i in 0 until topContent.length()) {
+                    val block = topContent.optJSONObject(i) ?: continue
+                    val t = block.optString("text").orEmpty()
+                    if (t.isNotBlank() && t != "null") append(t)
+                }
+            }.trim()
+            if (anthropicText.isNotEmpty()) return anthropicText
+        }
+
+        // Generic single-field fallbacks
+        for (key in listOf("output_text", "response", "text", "result", "reply")) {
+            val v = json.optString(key).trim()
+            if (v.isNotEmpty() && v != "null") return v
+        }
+        return ""
+    }
+
     suspend fun callCustomProvider(
         provider: CustomProviderConfig,
         overrideModelId: String,
@@ -347,19 +440,29 @@ class AiEngine {
             .ifBlank { provider.models.firstOrNull().orEmpty() }
         if (effectiveModel.isBlank()) {
             return@withContext Result.failure(
-                IllegalStateException("No model selected for ${provider.name}. Tap Fetch Models in Providers.")
+                IllegalStateException("No model selected for ${provider.name}. Open APIs & Models and tap Fetch Models.")
             )
         }
 
         val base = provider.baseUrl.trimEnd('/')
         val protocol = ProviderProtocol.fromRaw(provider.protocol)
-        val endpoint = when (protocol) {
-            ProviderProtocol.OLLAMA -> if (base.endsWith("/api/chat")) base else "$base/api/chat"
+        val isAnthropicNative = base.endsWith("/messages")
+        val endpoint = when {
+            isAnthropicNative -> base
+            protocol == ProviderProtocol.OLLAMA -> if (base.endsWith("/api/chat")) base else "$base/api/chat"
             else -> if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
         }
 
-        val payload = when (protocol) {
-            ProviderProtocol.OLLAMA -> JSONObject().apply {
+        val payload = when {
+            isAnthropicNative -> JSONObject().apply {
+                put("model", effectiveModel)
+                put("max_tokens", 4096)
+                put("system", OPENWILL_SYSTEM_PROMPT)
+                put("messages", JSONArray().apply {
+                    put(JSONObject().put("role", "user").put("content", prompt))
+                })
+            }
+            protocol == ProviderProtocol.OLLAMA -> JSONObject().apply {
                 put("model", effectiveModel)
                 put("stream", false)
                 put("messages", JSONArray().apply {
@@ -369,6 +472,7 @@ class AiEngine {
             }
             else -> JSONObject().apply {
                 put("model", effectiveModel)
+                put("stream", false)
                 put("messages", JSONArray().apply {
                     put(JSONObject().put("role", "system").put("content", OPENWILL_SYSTEM_PROMPT))
                     put(JSONObject().put("role", "user").put("content", prompt))
@@ -392,7 +496,12 @@ class AiEngine {
                     .header("Accept", "application/json")
 
                 if (apiKey.isNotBlank()) {
-                    requestBuilder.header("Authorization", "Bearer $apiKey")
+                    if (isAnthropicNative) {
+                        requestBuilder.header("x-api-key", apiKey)
+                        requestBuilder.header("anthropic-version", "2023-06-01")
+                    } else {
+                        requestBuilder.header("Authorization", "Bearer $apiKey")
+                    }
                 }
 
                 httpClient.newCall(requestBuilder.build()).execute().use { response ->
@@ -407,30 +516,7 @@ class AiEngine {
                             )
                         }
                     } else {
-                        val json = JSONObject(raw)
-                        val extracted = when (protocol) {
-                            ProviderProtocol.OLLAMA -> json.optJSONObject("message")?.optString("content").orEmpty()
-                            else -> {
-                                val choices = json.optJSONArray("choices")
-                                if (choices != null && choices.length() > 0) {
-                                    val msgObj = choices.getJSONObject(0).optJSONObject("message")
-                                    val contentVal = msgObj?.opt("content")
-                                    when (contentVal) {
-                                        is JSONArray -> buildString {
-                                            for (i in 0 until contentVal.length()) {
-                                                val block = contentVal.optJSONObject(i)
-                                                val textPart = block?.optString("text").orEmpty()
-                                                if (textPart.isNotBlank()) append(textPart)
-                                            }
-                                        }
-                                        is String -> contentVal
-                                        else -> msgObj?.optString("content").orEmpty()
-                                    }
-                                } else {
-                                    json.optString("response").orEmpty()
-                                }
-                            }
-                        }
+                        val extracted = extractCustomProviderText(raw, protocol)
                         if (extracted.isNotBlank()) {
                             return@withContext Result.success(extracted.trim())
                         }

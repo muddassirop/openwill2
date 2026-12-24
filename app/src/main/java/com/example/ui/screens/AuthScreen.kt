@@ -80,20 +80,23 @@ fun AuthScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { runCatching { CredentialManager.create(context) }.getOrNull() }
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showEmailDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onGoogleAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope
-        )
+    LaunchedEffect(credentialManager) {
+        val cm = credentialManager ?: return@LaunchedEffect
+        runCatching {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = cm,
+                onAuthSuccess = onGoogleAuthSuccess,
+                onUnauthenticated = {},
+                scope = scope
+            )
+        }
     }
 
     Box(
@@ -207,11 +210,16 @@ fun AuthScreen(
                 ) {
                     Button(
                         onClick = {
+                            val cm = credentialManager
+                            if (cm == null) {
+                                errorMessage = "Google Sign-In is unavailable on this device. Continue as Guest or with Email."
+                                return@Button
+                            }
                             isLoading = true
                             errorMessage = null
                             onGoogleSignInClicked(
                                 context = context,
-                                credentialManager = credentialManager,
+                                credentialManager = cm,
                                 onAuthSuccess = {
                                     isLoading = false
                                     onGoogleAuthSuccess()

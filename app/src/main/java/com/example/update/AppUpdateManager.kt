@@ -154,9 +154,9 @@ object AppUpdateManager {
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (t: Throwable) {
             Result.failure(
-                IllegalStateException(e.localizedMessage ?: "Failed to check for updates.")
+                IllegalStateException(t.localizedMessage ?: "Failed to check for updates.")
             )
         }
     }
@@ -241,10 +241,10 @@ object AppUpdateManager {
         } catch (e: CancellationException) {
             runCatching { tempFile.delete() }
             throw e
-        } catch (e: Exception) {
+        } catch (t: Throwable) {
             runCatching { tempFile.delete() }
             Result.failure(
-                IllegalStateException(e.localizedMessage ?: "Failed to download APK update.")
+                IllegalStateException(t.localizedMessage ?: "Failed to download APK update.")
             )
         }
     }
