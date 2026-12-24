@@ -60,7 +60,7 @@ object AppUpdateManager {
     private const val MAX_APK_BYTES = 250L * 1024L * 1024L
 
     // Optionally replace with your own raw GitHub version.json URL so fresh installs auto-check immediately.
-    const val DEFAULT_VERSION_JSON_URL = "https://raw.githubusercontent.com/muddassirop/openwill/main/version.json"
+    const val DEFAULT_VERSION_JSON_URL = "https://raw.githubusercontent.com/muddassirop/openwill2/main/version.json"
 
     private val httpClient by lazy {
         OkHttpClient.Builder()
