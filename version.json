@@ -1,6 +1,6 @@
 {
-  "latestVersionCode": 3,
-  "latestVersionName": "1.0.3",
-  "apkUrl": "https://github.com/muddassirop/openwill2/releases/download/v1.0.3/openwill-v3.apk",
-  "releaseNotes": "ci: use autostash for git pull and discard build changes"
+  "latestVersionCode": 4,
+  "latestVersionName": "1.0.4",
+  "apkUrl": "https://github.com/muddassirop/openwill2/releases/download/v1.0.4/openwill-v4.apk",
+  "releaseNotes": "fix(auth): add safe initialization for Firebase Auth and App Check"
 }
