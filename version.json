@@ -1,6 +1,6 @@
 {
-  "latestVersionCode": 5,
-  "latestVersionName": "1.0.5",
-  "apkUrl": "https://github.com/muddassirop/openwill2/releases/download/v1.0.5/openwill-v5.apk",
-  "releaseNotes": "fix: prevent startup stalls and add timeout safeguards"
+  "latestVersionCode": 6,
+  "latestVersionName": "1.0.6",
+  "apkUrl": "https://github.com/muddassirop/openwill2/releases/download/v1.0.6/openwill-v6.apk",
+  "releaseNotes": "feat(crash): add robust uncaught exception handler and crash report activity"
 }
