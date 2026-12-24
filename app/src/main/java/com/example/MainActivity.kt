@@ -136,36 +136,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
-    private val firebaseInitCompleted = MutableStateFlow(false)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         try {
             runCatching { enableEdgeToEdge() }
 
-            // Configure Firebase & App Check strictly off the main thread with a hard timeout
-            // so onCreate() and the first frame never block or stall on startup.
-            val appContext = applicationContext
-            val launchIntent = intent
-            lifecycleScope.launch(Dispatchers.IO) {
-                try {
-                    withTimeoutOrNull(3_500L) {
-                        configureAppCheck(appContext, launchIntent)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Throwable) {
-                    // Continue cleanly in local/offline mode
-                } finally {
-                    firebaseInitCompleted.value = true
-                }
-            }
-
+            // Non-essential startup SDK/Firebase/App Check/Update init intentionally disabled
+            // during launch stabilization so the app opens straight to the UI on Android 16.
             setContent {
                 VeloCodeTheme {
-                    val initDone by firebaseInitCompleted.collectAsStateWithLifecycle()
-                    OpenwillRoot(firebaseInitDone = initDone)
+                    OpenwillRoot()
                 }
             }
         } catch (t: Throwable) {
@@ -176,7 +157,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun OpenwillRoot(firebaseInitDone: Boolean) {
+private fun OpenwillRoot() {
     val context = LocalContext.current
     val keyStore = remember(context) { LocalKeyStore(context) }
 
@@ -184,32 +165,14 @@ private fun OpenwillRoot(firebaseInitDone: Boolean) {
     var currentUser by remember { mutableStateOf<com.google.firebase.auth.FirebaseUser?>(null) }
     var localSessionMode by remember { mutableStateOf(keyStore.getLocalSessionMode()) }
     var localEmail by remember { mutableStateOf(keyStore.getLocalProfileEmail()) }
-    var showKatanaIntro by remember { mutableStateOf(true) }
+    var showKatanaIntro by remember { mutableStateOf(false) }
 
-    // Hard independent safeguard: always dismiss opening splash within ~1.75s
+    // Hard independent safeguard whenever user replays the intro animation
     LaunchedEffect(showKatanaIntro) {
         if (showKatanaIntro) {
             delay(1_750L)
             showKatanaIntro = false
         }
-    }
-
-    // Resolve FirebaseAuth off the main thread once background init finishes (or times out)
-    LaunchedEffect(firebaseInitDone) {
-        if (!firebaseInitDone) return@LaunchedEffect
-        val resolved = withContext(Dispatchers.IO) {
-            try {
-                withTimeoutOrNull(2_000L) {
-                    safeFirebaseAuth(context.applicationContext)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Throwable) {
-                null
-            }
-        }
-        firebaseAuth = resolved
-        currentUser = runCatching { resolved?.currentUser }.getOrNull()
     }
 
     DisposableEffect(firebaseAuth) {
@@ -280,7 +243,9 @@ private fun OpenwillRoot(firebaseInitDone: Boolean) {
             else -> {
                 AuthScreen(
                     onGoogleAuthSuccess = {
-                        currentUser = runCatching { firebaseAuth?.currentUser }.getOrNull()
+                        val resolved = runCatching { safeFirebaseAuth(context.applicationContext) }.getOrNull()
+                        firebaseAuth = resolved
+                        currentUser = runCatching { resolved?.currentUser }.getOrNull()
                     },
                     onContinueGuest = {
                         keyStore.setLocalSessionMode(LocalKeyStore.SESSION_GUEST)

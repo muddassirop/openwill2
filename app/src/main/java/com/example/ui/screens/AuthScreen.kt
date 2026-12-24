@@ -86,18 +86,8 @@ fun AuthScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showEmailDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(credentialManager) {
-        val cm = credentialManager ?: return@LaunchedEffect
-        runCatching {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = cm,
-                onAuthSuccess = onGoogleAuthSuccess,
-                onUnauthenticated = {},
-                scope = scope
-            )
-        }
-    }
+    // Automatic sign-in check on launch temporarily disabled so AuthScreen renders immediately
+    // with zero background Play Services / Firebase calls before the user taps a button.
 
     Box(
         modifier = Modifier
