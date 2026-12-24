@@ -22,7 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -146,7 +146,7 @@ fun WorkflowScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xD90A0D14))
+                .background(Color(0xE6141519))
         ) {
             Column(
                 modifier = Modifier
@@ -882,15 +882,15 @@ private fun SettingsPane(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            Icons.Outlined.AcUnit,
+                            Icons.Outlined.Grain,
                             contentDescription = null,
                             tint = if (skyMode == AmbientSkyMode.SAKURA || skyMode == AmbientSkyMode.BOTH) VeloRose else VeloEmerald,
                             modifier = Modifier.size(22.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Anime Ambient Sky", style = MaterialTheme.typography.titleMedium, color = FrostWhite)
+                            Text("Sakura & Starlight", style = MaterialTheme.typography.titleMedium, color = FrostWhite)
                             Text(
-                                "Choose drifting snow, sakura petals, or both across Openwill.",
+                                "Toggle drifting cherry-blossom petals and twinkling anime stars.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -918,7 +918,7 @@ private fun SettingsPane(
                     ) {
                         Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = FrostWhite, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Replay Katana Slash Intro", color = FrostWhite)
+                        Text("Replay Launch Sequence", color = FrostWhite)
                     }
                 }
             }

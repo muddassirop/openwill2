@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Openwill</string>
-    <string name="tagline">Your calm AI workspace</string>
+    <string name="tagline">Your anime AI &amp; story studio</string>
     <string name="sign_in_google">Continue with Google</string>
     <string name="sign_in_email">Continue with Email</string>
     <string name="continue_guest">Continue as Guest</string>
@@ -13,7 +13,7 @@
     <string name="cloud_synced">Cloud Synced</string>
     <string name="sync_now">Sync Now</string>
     <string name="sign_out">Sign out</string>
-    <string name="cd_auth_hero">Openwill winter aurora frosted glass illustration</string>
+    <string name="cd_auth_hero">Anime rooftop creator overlooking sunset Tokyo skyline</string>
     <string name="cd_send_prompt">Send message</string>
     <string name="cd_attach_media">Attach image, video, or file</string>
     <string name="cd_open_drawer">Open chat history menu</string>

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.MovieCreation
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.TextDecrease
 import androidx.compose.material.icons.outlined.TextIncrease
@@ -206,13 +207,47 @@ fun CodeEditorScreen(
                         icon = if (offlineMode) Icons.Outlined.CloudOff else Icons.Outlined.CloudDone
                     )
                     if (activeFile != null) {
+                        val lineCount = remember(editorDraft) {
+                            if (editorDraft.isEmpty()) 0 else editorDraft.count { it == '\n' } + 1
+                        }
                         Text(
-                            text = "${activeFile.lastEditedByName} • v${activeFile.version}",
+                            text = "${activeFile.lastEditedByName} • v${activeFile.version} • $lineCount ln",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             modifier = Modifier.weight(1f)
                         )
+                        val lowerName = activeFile.name.lowercase()
+                        val isRenderable = lowerName.endsWith(".html") || lowerName.endsWith(".htm") ||
+                            lowerName.endsWith(".js") || lowerName.endsWith(".mjs")
+                        if (isRenderable) {
+                            Surface(
+                                onClick = { vm.openWorkspaceFileInStudio(activeFile.name) },
+                                shape = RoundedCornerShape(999.dp),
+                                color = FrostWhite,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("editor_render_mp4_pill")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.MovieCreation,
+                                        contentDescription = "Render MP4 in Studio",
+                                        tint = VeloOnAccent,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        "Render MP4",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = VeloOnAccent
+                                    )
+                                }
+                            }
+                        }
                     } else {
                         Spacer(Modifier.weight(1f))
                     }

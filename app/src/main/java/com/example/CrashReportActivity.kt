@@ -47,7 +47,7 @@ class CrashReportActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#050609"))
+            setBackgroundColor(Color.parseColor("#0B0C0F"))
             setPadding(dp(20), dp(48), dp(20), dp(28))
         }
 
@@ -126,7 +126,7 @@ class CrashReportActivity : Activity() {
         val copyBtn = Button(this).apply {
             text = "Copy Stacktrace"
             isAllCaps = false
-            setTextColor(Color.parseColor("#050609"))
+            setTextColor(Color.parseColor("#0B0C0F"))
             background = copyBtnBg
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)

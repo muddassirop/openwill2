@@ -61,7 +61,7 @@ class LocalKeyStore(context: Context) {
     }
 
     fun isSnowEnabled(): Boolean =
-        prefs.getBoolean("snow_enabled", true)
+        prefs.getBoolean("snow_enabled", false)
 
     fun setSkyMode(mode: String) {
         prefs.edit()
@@ -71,7 +71,7 @@ class LocalKeyStore(context: Context) {
     }
 
     fun getSkyMode(): String =
-        prefs.getString("ambient_sky_mode", if (isSnowEnabled()) "BOTH" else "OFF") ?: "BOTH"
+        prefs.getString("ambient_sky_mode", "OFF") ?: "OFF"
 
     // --- SKILLS ---
     fun setActiveSkillIds(ids: Set<String>) {

@@ -5,26 +5,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val ColorMixEmeraldContainer = androidx.compose.ui.graphics.Color(0xFF0E2C26)
-private val ColorMixCobaltContainer = androidx.compose.ui.graphics.Color(0xFF142442)
-private val ColorMixAmberContainer = androidx.compose.ui.graphics.Color(0xFF2E2216)
-private val ColorMixRoseContainer = androidx.compose.ui.graphics.Color(0xFF311622)
+private val ColorMixOrangeContainer = Color(0xFF361908)
+private val ColorMixAmberContainer = Color(0xFF33260C)
+private val ColorMixSkyContainer = Color(0xFF13253D)
+private val ColorMixErrorContainer = Color(0xFF3A151B)
 
 private val VeloDarkColorScheme = darkColorScheme(
-    primary = VeloEmerald,
-    onPrimary = VeloOnAccent,
-    primaryContainer = ColorMixEmeraldContainer,
-    onPrimaryContainer = VeloEmerald,
-    secondary = VeloCobalt,
+    primary = VeloRose,
+    onPrimary = Color.White,
+    primaryContainer = ColorMixOrangeContainer,
+    onPrimaryContainer = Color(0xFFFF8F47),
+    secondary = VeloAmber,
     onSecondary = VeloOnAccent,
-    secondaryContainer = ColorMixCobaltContainer,
-    onSecondaryContainer = VeloCobalt,
-    tertiary = VeloAmber,
+    secondaryContainer = ColorMixAmberContainer,
+    onSecondaryContainer = VeloAmber,
+    tertiary = VeloCobalt,
     onTertiary = VeloOnAccent,
-    tertiaryContainer = ColorMixAmberContainer,
-    onTertiaryContainer = VeloAmber,
+    tertiaryContainer = ColorMixSkyContainer,
+    onTertiaryContainer = VeloCobalt,
     background = VeloBg,
     onBackground = VeloTextPrimary,
     surface = VeloBgElevated,
@@ -38,17 +39,18 @@ private val VeloDarkColorScheme = darkColorScheme(
     surfaceContainerHighest = VeloSurfaceHighest,
     outline = VeloOutline,
     outlineVariant = VeloOutlineVariant,
-    error = VeloRose,
-    onError = VeloOnAccent,
-    errorContainer = ColorMixRoseContainer,
-    onErrorContainer = VeloRose
+    error = Color(0xFFFF5468),
+    onError = Color.White,
+    errorContainer = ColorMixErrorContainer,
+    onErrorContainer = Color(0xFFFF8A98)
 )
 
+// Punchy Crunchyroll / manga-panel shapes
 val VeloShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(14.dp),
+    extraLarge = RoundedCornerShape(20.dp)
 )
 
 @Composable

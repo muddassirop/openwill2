@@ -3,9 +3,14 @@ package com.example.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,7 +43,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
@@ -53,6 +57,7 @@ import androidx.compose.material.icons.outlined.NorthEast
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
@@ -72,10 +77,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -107,8 +115,11 @@ import com.example.data.OpenwillSkill
 import com.example.data.ThreadMessage
 import com.example.ui.OpenwillDestination
 import com.example.ui.VeloCodeViewModel
+import com.example.ui.components.AtelierPosterCanvas
 import com.example.ui.components.EditorialSectionLabel
 import com.example.ui.components.MarkdownSegment
+import com.example.ui.components.OpenwillMark
+import com.example.ui.components.PosterVariant
 import com.example.ui.components.SpecularGlassCard
 import com.example.ui.components.SyntaxCodeCard
 import com.example.ui.components.formatInlineMarkdown
@@ -192,16 +203,16 @@ fun OpenwillChatScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (isEmptyHome) {
-            // Full-bleed atmospheric anime sky melting cleanly into pitch obsidian
+            // Bold cel-shaded anime rooftop protagonist hero melting into cinema black
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(380.dp)
+                    .height(350.dp)
                     .align(Alignment.TopCenter)
             ) {
                 Image(
-                    painter = painterResource(R.drawable.img_anime_studio_hero_1797998078324),
-                    contentDescription = "Openwill anime winter aurora vista",
+                    painter = painterResource(R.drawable.anime_shonen_hero_1798084583827),
+                    contentDescription = "Openwill anime sunset rooftop hero",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -211,10 +222,10 @@ fun OpenwillChatScreen(
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.00f to Color(0x66050609),
-                                    0.32f to Color(0x1F050609),
-                                    0.66f to Color(0xB8050609),
-                                    0.90f to Color(0xF5050609),
+                                    0.00f to Color(0x400B0C0F),
+                                    0.35f to Color(0x1E0B0C0F),
+                                    0.66f to Color(0xCC0B0C0F),
+                                    0.90f to Color(0xFA0B0C0F),
                                     1.00f to VeloBg
                                 )
                             )
@@ -247,8 +258,8 @@ fun OpenwillChatScreen(
                         shape = RoundedCornerShape(999.dp),
                         borderBrush = SpecularBorderBrush,
                         backgroundBrush = Brush.verticalGradient(
-                            if (isEmptyHome) listOf(Color(0x99121620), Color(0x990A0D14))
-                            else listOf(Color(0xE6141822), Color(0xE60D1017))
+                            if (isEmptyHome) listOf(Color(0xD91D1E24), Color(0xD9141519))
+                            else listOf(Color(0xF01D1E24), Color(0xF0141519))
                         ),
                         onClick = { showModelSheet = true },
                         modifier = Modifier.testTag("model_selector_pill")
@@ -319,16 +330,16 @@ fun OpenwillChatScreen(
                                     .background(VeloRose)
                             )
                             Text(
-                                text = "OPENWILL",
+                                text = "OPENWILL  //  オープンウィル",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 2.6.sp
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 2.0.sp
                                 ),
-                                color = FrostWhite.copy(alpha = 0.80f)
+                                color = FrostWhite.copy(alpha = 0.90f)
                             )
                         }
                         Text(
-                            text = "What will you\ncreate tonight?",
+                            text = "Ready to roll\nthe next arc?",
                             style = MaterialTheme.typography.displayMedium.copy(
                                 fontSize = 36.sp,
                                 lineHeight = 39.sp,
@@ -337,29 +348,38 @@ fun OpenwillChatScreen(
                             color = FrostWhite
                         )
                         Text(
-                            text = "Chat with any model, attach media, or render anime scenes directly to MP4.",
+                            text = "Anime storyboards, AI chat, shader coding, and 1080p MP4 export.",
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                            color = FrostWhite.copy(alpha = 0.66f),
-                            modifier = Modifier.widthIn(max = 310.dp)
+                            color = FrostWhite.copy(alpha = 0.78f),
+                            modifier = Modifier.widthIn(max = 320.dp)
                         )
                     }
 
-                    // Horizontal Art-Backed Showcase Carousel (using all 3 bundled high-res artworks)
+                    // Horizontal Full-Art Cel-Shaded Anime Showcase Carousel
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        EditorialSectionLabel(
-                            text = "Featured Studio",
-                            modifier = Modifier.padding(horizontal = 22.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 22.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(12.dp)
+                                    .background(VeloRose)
+                            )
+                            EditorialSectionLabel(text = "Anime Studio  •  アニメ")
+                        }
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 22.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             item(key = "showcase_mp4") {
                                 ShowcaseArtCard(
-                                    imageRes = R.drawable.img_anime_studio_hero_1797998078324,
-                                    eyebrow = "MP4 ENGINE",
-                                    title = "Video Studio",
-                                    subtitle = "Export 1080p clips on-device",
+                                    imageRes = R.drawable.anime_studio_manga_1798084584264,
+                                    eyebrow = "MP4 エンジン",
+                                    title = "Scene Forge",
+                                    subtitle = "Export 1080p anime clips",
                                     dotColor = VeloRose,
                                     modifier = Modifier.testTag("bento_mp4_forge"),
                                     onClick = { vm.selectDestination(OpenwillDestination.STUDIO) }
@@ -367,49 +387,58 @@ fun OpenwillChatScreen(
                             }
                             item(key = "showcase_sensei") {
                                 ShowcaseArtCard(
-                                    imageRes = R.drawable.auth_hero_art_1797996597919,
-                                    eyebrow = "TUTOR",
+                                    imageRes = R.drawable.anime_shonen_hero_1798084583827,
+                                    eyebrow = "コード先生",
                                     title = "Code Sensei",
-                                    subtitle = "Build Three.js scenes clearly",
+                                    subtitle = "Three.js & cel shaders",
                                     dotColor = VeloEmerald,
                                     modifier = Modifier.testTag("bento_sensei"),
                                     onClick = {
-                                        vm.sendChatMessage("Teach me how to build a glowing sakura & snow particle loop in Three.js in simple steps.")
+                                        vm.sendChatMessage("Teach me step by step how to code a cel-shaded sunset Tokyo sky and wind streak loop in Three.js.")
                                     }
                                 )
                             }
                             item(key = "showcase_story") {
                                 ShowcaseArtCard(
-                                    imageRes = R.drawable.openwill_winter_hero_1797997347024,
-                                    eyebrow = "DIRECTOR",
-                                    title = "Anime Story",
-                                    subtitle = "Scenes, lighting & palettes",
-                                    dotColor = Color(0xFF94BDFF),
+                                    imageRes = R.drawable.anime_director_city_1798084602774,
+                                    eyebrow = "監督・絵コンテ",
+                                    title = "Shot Director",
+                                    subtitle = "Framing, cuts & palettes",
+                                    dotColor = Color(0xFF4DA3FF),
                                     modifier = Modifier.testTag("bento_story"),
                                     onClick = {
-                                        vm.sendChatMessage("Create a vivid anime winter night scene storyboard with mood colors, katana silhouette framing, and camera shots.")
+                                        vm.sendChatMessage("Write a 12-second anime golden-hour train crossing storyboard with camera cuts, lighting colors, and pacing cues.")
                                     }
                                 )
                             }
                         }
                     }
 
-                    // Open Editorial Action List (NO stacked rounded box soup!)
+                    // Open Manga Index Action List
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 22.dp)
                     ) {
-                        EditorialSectionLabel(
-                            text = "Skills & Quick Starts",
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(12.dp)
+                                    .background(VeloRose)
+                            )
+                            EditorialSectionLabel(text = "Quick Starts  •  スキル")
+                        }
                         HorizontalDivider(color = Hairline)
 
                         // Signature Skills Row
                         EditorialListRow(
-                            title = "Skills & Magic",
-                            subtitle = if (equippedSkills.isEmpty()) "Equip custom personas & workflows"
+                            title = "Skills & Workflows",
+                            subtitle = if (equippedSkills.isEmpty()) "Equip custom personas & tools"
                             else "${equippedSkills.size} skill(s) equipped",
                             leadingDot = if (equippedSkills.isNotEmpty()) VeloRose else null,
                             trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -419,31 +448,31 @@ fun OpenwillChatScreen(
                         HorizontalDivider(color = Hairline)
 
                         EditorialListRow(
-                            title = "Katana snow intro sequence",
-                            subtitle = "6-second Three.js animation brief",
+                            title = "Opening sequence storyboard",
+                            subtitle = "15-second anime OP shot list",
                             trailingIcon = Icons.Outlined.NorthEast,
                             onClick = {
-                                vm.sendChatMessage("Design a dramatic 6-second anime katana snowflake slash intro with Three.js code.")
+                                vm.sendChatMessage("Design a high-energy 15-second anime opening sequence storyboard with speedline transitions, color script, and shot timings.")
                             }
                         )
                         HorizontalDivider(color = Hairline)
 
                         EditorialListRow(
-                            title = "Neon Tokyo rain window",
-                            subtitle = "Concept art mood & hex palette",
+                            title = "Twilight sky & cloud shader",
+                            subtitle = "GLSL cel-shading & rim light",
                             trailingIcon = Icons.Outlined.NorthEast,
                             onClick = {
-                                vm.sendChatMessage("Create a peaceful neon Tokyo rain window scene concept with color hex codes.")
+                                vm.sendChatMessage("Write a Three.js twilight gradient sky shader with warm golden cloud rim lighting and subtle twinkling stars.")
                             }
                         )
                         HorizontalDivider(color = Hairline)
 
                         EditorialListRow(
-                            title = "PowerShell MP4 render pipeline",
-                            subtitle = "Puppeteer + FFmpeg desktop script",
+                            title = "Desktop FFmpeg export script",
+                            subtitle = "Puppeteer + FFmpeg 60fps MP4",
                             trailingIcon = Icons.Outlined.NorthEast,
                             onClick = {
-                                vm.sendChatMessage("Give me a clean PowerShell script & Three.js aurora shader to export a 60fps MP4.")
+                                vm.sendChatMessage("Give me a clean PowerShell script to capture HTML canvas frames and encode a 60fps anime MP4 with FFmpeg.")
                             }
                         )
                     }
@@ -451,26 +480,39 @@ fun OpenwillChatScreen(
                     Spacer(Modifier.height(10.dp))
                 }
             } else {
-                LazyColumn(
-                    state = listState,
+                val chatScope = rememberCoroutineScope()
+                val showScrollToLatest by remember {
+                    derivedStateOf {
+                        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                        val totalItems = listState.layoutInfo.totalItemsCount
+                        totalItems > 2 && lastVisible < totalItems - 2
+                    }
+                }
+                Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(22.dp)
+                        .fillMaxWidth()
                 ) {
-                    items(messages, key = { it.id }) { msg ->
-                        ConversationalMessageRow(
-                            msg = msg,
-                            onSaveCode = { code -> vm.applyCodeBlockToEditor(code) },
-                            onRunCode = { code -> vm.runCommandFromChat(code) },
-                            onRenderVideo = { code, lang -> vm.openCodeInStudio(code, lang) },
-                            onOpenSceneFile = { fileName -> vm.openWorkspaceFileInStudio(fileName) },
-                            onRegenerate = if (!aiBusy && msg.id == messages.lastOrNull { it.role == "assistant" }?.id) {
-                                { vm.retryLastPrompt() }
-                            } else null
-                        )
-                    }
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(22.dp)
+                    ) {
+                        items(messages, key = { it.id }) { msg ->
+                            Box(modifier = Modifier.animateItem()) {
+                                ConversationalMessageRow(
+                                    msg = msg,
+                                    onSaveCode = { code -> vm.applyCodeBlockToEditor(code) },
+                                    onRunCode = { code -> vm.runCommandFromChat(code) },
+                                    onRenderVideo = { code, lang -> vm.openCodeInStudio(code, lang) },
+                                    onOpenSceneFile = { fileName -> vm.openWorkspaceFileInStudio(fileName) },
+                                    onRegenerate = if (!aiBusy && msg.id == messages.lastOrNull { it.role == "assistant" }?.id) {
+                                        { vm.retryLastPrompt() }
+                                    } else null
+                                )
+                            }
+                        }
                     if (aiBusy || streamingText.isNotEmpty()) {
                         item(key = "openwill_streaming") {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -564,6 +606,56 @@ fun OpenwillChatScreen(
                         }
                     }
                 }
+
+                    // Subtle top edge fade under the floating model pill
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(16.dp)
+                            .align(Alignment.TopCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(VeloBg.copy(alpha = 0.85f), Color.Transparent)
+                                )
+                            )
+                    )
+
+                    // Floating specular Scroll-to-Latest pill
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showScrollToLatest,
+                        enter = fadeIn() + scaleIn(initialScale = 0.88f),
+                        exit = fadeOut() + scaleOut(targetScale = 0.88f),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 16.dp, bottom = 10.dp)
+                    ) {
+                        Surface(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                chatScope.launch {
+                                    val target = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+                                    listState.animateScrollToItem(target)
+                                }
+                            },
+                            shape = CircleShape,
+                            color = Color(0xE6141925),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                            shadowElevation = 6.dp,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("scroll_to_latest_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.ArrowDownward,
+                                    contentDescription = "Scroll to latest message",
+                                    tint = FrostWhite,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             if (aiError != null) {
@@ -642,16 +734,16 @@ fun OpenwillChatScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         val quickPrompts = listOf(
-                            "Sakura katana MP4" to "Create a cinematic anime sakura & katana slash Three.js scene and save it as scene.html for MP4 export.",
+                            "Comet sky loop" to "Create an anime twilight comet sky with drifting sakura petals in Three.js and save it to scene.html for MP4 export.",
                             "Check setup" to "Check my setup and tell me what's ready for MP4 rendering and skills.",
-                            "Cyber city loop" to "Write a neon cyberpunk rain city loop in Three.js and save it to scene.html for MP4 export."
+                            "Festival scene" to "Write a glowing Japanese festival lantern night scene in Three.js for scene.html."
                         )
                         items(quickPrompts) { (label, fullPrompt) ->
                             Surface(
                                 onClick = { vm.sendChatMessage(fullPrompt) },
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color(0xD910141E),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xE61D1E24),
+                                border = BorderStroke(1.dp, FrostWhite.copy(alpha = 0.14f))
                             ) {
                                 Text(
                                     text = label,
@@ -831,7 +923,7 @@ fun OpenwillChatScreen(
     if (showAttachSheet) {
         ModalBottomSheet(
             onDismissRequest = { showAttachSheet = false },
-            containerColor = Color(0xFF0D1017)
+            containerColor = Color(0xFF141519)
         ) {
             Column(
                 modifier = Modifier
@@ -881,7 +973,7 @@ fun OpenwillChatScreen(
     if (showModelSheet) {
         ModalBottomSheet(
             onDismissRequest = { showModelSheet = false },
-            containerColor = Color(0xFF0D1017)
+            containerColor = Color(0xFF141519)
         ) {
             val grouped = remember(availableModels) { availableModels.groupBy { it.providerName } }
             Column(
@@ -959,7 +1051,7 @@ fun OpenwillChatScreen(
     if (showSkillsSheet) {
         ModalBottomSheet(
             onDismissRequest = { showSkillsSheet = false },
-            containerColor = Color(0xFF0D1017)
+            containerColor = Color(0xFF141519)
         ) {
             Column(
                 modifier = Modifier
@@ -1129,8 +1221,8 @@ private fun GlassCircleIconButton(
                 .then(
                     if (showBackdrop) {
                         Modifier
-                            .background(Color(0x700A0D14))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                            .background(Color(0xB8141519))
+                            .border(1.dp, FrostWhite.copy(alpha = 0.18f), CircleShape)
                     } else {
                         Modifier
                     }
@@ -1158,12 +1250,12 @@ private fun ShowcaseArtCard(
     onClick: () -> Unit
 ) {
     SpecularGlassCard(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(14.dp),
         borderBrush = SpecularBorderBrush,
         onClick = onClick,
         modifier = modifier
-            .width(214.dp)
-            .height(142.dp)
+            .width(226.dp)
+            .height(148.dp)
     ) {
         Image(
             painter = painterResource(imageRes),
@@ -1177,22 +1269,22 @@ private fun ShowcaseArtCard(
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.0f to Color(0x38050609),
-                            0.45f to Color(0x28050609),
-                            1.0f to Color(0xEC050609)
+                            0.0f to Color.Transparent,
+                            0.42f to Color(0x1E0B0C0F),
+                            1.0f to Color(0xEE0B0C0F)
                         )
                     )
                 )
         )
 
-        // Top eyebrow badge
+        // Punchy Crunchyroll-style top badge
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(12.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color(0x9E080A0F))
-                .border(0.75.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                .padding(11.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color(0xD9141519))
+                .border(0.75.dp, dotColor.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1455,20 +1547,14 @@ private fun ConversationalMessageRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
+                Image(
+                    painter = painterResource(R.drawable.openwill_anime_icon_1798084569863),
+                    contentDescription = "Openwill",
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(FrostWhite),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Outlined.AcUnit,
-                        contentDescription = null,
-                        tint = VeloOnAccent,
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                )
                 Text(
                     text = msg.modelLabel,
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),

@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/openwill_icon_1797997346179"
+        android:drawable="@drawable/openwill_anime_icon_1798084569863"
         android:gravity="center" />
 </layer-list>

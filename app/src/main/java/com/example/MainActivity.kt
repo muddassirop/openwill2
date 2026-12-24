@@ -5,6 +5,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,6 +23,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,9 +42,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Menu
@@ -57,6 +66,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -73,8 +83,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -97,9 +109,11 @@ import com.example.core.signOut
 import com.example.data.ChatThread
 import com.example.ui.OpenwillDestination
 import com.example.ui.VeloCodeViewModel
+import androidx.compose.ui.draw.clip
 import com.example.ui.components.AppUpdateDialog
 import com.example.ui.components.AuroraBackdrop
 import com.example.ui.components.KatanaStartupSplash
+import com.example.ui.components.OpenwillMark
 import com.example.ui.components.SecurityAuditGateSheet
 import com.example.ui.components.SnowOverlay
 import com.example.ui.screens.AuthScreen
@@ -421,9 +435,9 @@ private fun OpenwillAppShell(
         }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Living anime aurora light mesh + drifting snow/sakura petals
+            // Anime twilight indigo sky with halftone corners + drifting sakura petals
             AuroraBackdrop()
-            SnowOverlay(enabled = snowEnabled, mode = skyMode, flakeCount = 26)
+            SnowOverlay(enabled = snowEnabled, mode = skyMode, flakeCount = 16)
 
             Scaffold(
                 containerColor = Color.Transparent,
@@ -435,23 +449,27 @@ private fun OpenwillAppShell(
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
+                    val shellHaptics = LocalHapticFeedback.current
                     if (selectedDestination != OpenwillDestination.CHAT) {
-                        // Minimalist obsidian frosted top bar for secondary tools with 1-tap return to Chat
+                        // Minimalist obsidian frosted top bar with 1-tap destination pills
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xD90A0D14))
+                                .background(Color(0xE0090C13))
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 IconButton(onClick = { scope.launch { drawerState.open() } }) {
                                     Icon(Icons.Outlined.Menu, contentDescription = stringResource(R.string.cd_open_drawer), tint = FrostWhite)
                                 }
-                                IconButton(onClick = { vm.selectDestination(OpenwillDestination.CHAT) }) {
+                                IconButton(onClick = {
+                                    shellHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.selectDestination(OpenwillDestination.CHAT)
+                                }) {
                                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.cd_back), tint = FrostWhite)
                                 }
                                 Text(
@@ -461,12 +479,56 @@ private fun OpenwillAppShell(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(OpenwillDestination.entries, key = { it.name }) { dest ->
+                                    val active = dest == selectedDestination
+                                    val shortLabel = if (dest == OpenwillDestination.FLOW) "APIs" else dest.label
+                                    Surface(
+                                        onClick = {
+                                            if (!active) {
+                                                shellHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                vm.selectDestination(dest)
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (active) FrostWhite else Color(0xFF141925),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (active) FrostWhite else Color.White.copy(alpha = 0.08f)
+                                        ),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("quick_nav_${dest.name.lowercase()}")
+                                    ) {
+                                        Text(
+                                            text = shortLabel,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
+                                            ),
+                                            color = if (active) VeloOnAccent else VeloTextSecondary,
+                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
                             HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
                         }
                     }
 
-                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                        when (selectedDestination) {
+                    AnimatedContent(
+                        targetState = selectedDestination,
+                        transitionSpec = {
+                            (fadeIn(animationSpec = tween(200)) + slideInVertically(animationSpec = tween(220)) { it / 28 }) togetherWith
+                                (fadeOut(animationSpec = tween(140)) + slideOutVertically(animationSpec = tween(140)) { -it / 40 })
+                        },
+                        label = "openwill_destination_transition",
+                        modifier = Modifier.weight(1f).fillMaxSize()
+                    ) { dest ->
+                        when (dest) {
                             OpenwillDestination.CHAT -> OpenwillChatScreen(
                                 vm = vm,
                                 messages = threadMessages,
@@ -629,16 +691,16 @@ private fun OpenwillHistoryDrawer(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Editorial Anime Header + Crisp Porcelain New Chat pill
+            // Bold Anime Drawer Header backed by Makoto Shinkai train-crossing art
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = VeloSurface,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)),
-                modifier = Modifier.fillMaxWidth().height(76.dp)
+                border = BorderStroke(1.dp, FrostWhite.copy(alpha = 0.12f)),
+                modifier = Modifier.fillMaxWidth().height(80.dp)
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Image(
-                        painter = painterResource(R.drawable.img_anime_studio_hero_1797998078324),
+                        painter = painterResource(R.drawable.anime_director_city_1798084602774),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -646,48 +708,57 @@ private fun OpenwillHistoryDrawer(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Brush.horizontalGradient(listOf(Color(0xE0080A0F), Color(0x6B080A0F))))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xE80B0C0F), Color(0x7A0B0C0F))
+                                )
+                            )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(3.5.dp)
+                            .fillMaxHeight()
+                            .background(VeloRose)
+                            .align(Alignment.CenterStart)
                     )
                     Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xB30D1017),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.AcUnit, contentDescription = null, tint = FrostWhite, modifier = Modifier.size(16.dp))
-                            }
-                        }
+                        Image(
+                            painter = painterResource(R.drawable.openwill_anime_icon_1798084569863),
+                            contentDescription = "Openwill logo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = FrostWhite
                             )
                             Text(
-                                text = "Studio",
+                                text = "アニメ・スタジオ",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = VeloTextSecondary
+                                color = VeloRose
                             )
                         }
                         Surface(
                             onClick = onNewChat,
-                            shape = RoundedCornerShape(999.dp),
-                            color = FrostWhite,
+                            shape = RoundedCornerShape(10.dp),
+                            color = VeloRose,
                             modifier = Modifier.testTag("drawer_new_chat_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Outlined.Add, contentDescription = null, tint = VeloOnAccent, modifier = Modifier.size(15.dp))
-                                Text("New", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = VeloOnAccent)
+                                Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                Text("New", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
                             }
                         }
                     }
@@ -796,9 +867,9 @@ private fun OpenwillHistoryDrawer(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Outlined.AcUnit, contentDescription = null, tint = VeloTextSecondary, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.Grain, contentDescription = null, tint = VeloTextSecondary, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Sakura & Snow", style = MaterialTheme.typography.bodyMedium, color = FrostWhite, modifier = Modifier.weight(1f))
+                Text("Sakura & Stars", style = MaterialTheme.typography.bodyMedium, color = FrostWhite, modifier = Modifier.weight(1f))
                 Switch(checked = snowEnabled, onCheckedChange = onToggleSnow)
             }
 

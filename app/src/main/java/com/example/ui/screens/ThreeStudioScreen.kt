@@ -76,7 +76,9 @@ import com.example.studio.ThreePreset
 import com.example.ui.NavTab
 import com.example.ui.VeloCodeViewModel
 import androidx.compose.foundation.border
+import com.example.ui.components.AtelierPosterCanvas
 import com.example.ui.components.EditorialSectionLabel
+import com.example.ui.components.PosterVariant
 import com.example.ui.components.SpecularGlassCard
 import com.example.ui.components.StatusPill
 import com.example.ui.components.SyntaxCodeCard
@@ -193,16 +195,16 @@ fun ThreeStudioScreen(
         contentPadding = PaddingValues(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Dreamy Anime Aurora Header Banner
+        // High-energy manga studio key visual header banner
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(106.dp)
+                    .height(114.dp)
             ) {
                 Image(
-                    painter = painterResource(R.drawable.img_anime_studio_hero_1797998078324),
-                    contentDescription = "Anime winter aurora studio banner",
+                    painter = painterResource(R.drawable.anime_studio_manga_1798084584264),
+                    contentDescription = "Openwill anime manga studio banner",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -211,7 +213,7 @@ fun ThreeStudioScreen(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0x33080A0F), Color(0xF0080A0F))
+                                listOf(Color(0x280B0C0F), Color(0xF00B0C0F))
                             )
                         )
                 )
@@ -548,28 +550,28 @@ fun ThreeStudioScreen(
                 ) {
                     items(ThreePreset.entries) { item ->
                         val selected = item == preset
-                        val thumbRes = when (item) {
-                            ThreePreset.SAKURA_NIGHTFALL -> R.drawable.img_anime_studio_hero_1797998078324
-                            ThreePreset.MECHA_AURORA -> R.drawable.auth_hero_art_1797996597919
-                            ThreePreset.NEON_ORBIT -> R.drawable.openwill_winter_hero_1797997347024
-                            ThreePreset.CYBER_VORTEX -> R.drawable.auth_hero_art_1797996597919
-                            ThreePreset.CRYSTAL_GRID -> R.drawable.openwill_winter_hero_1797997347024
-                            ThreePreset.WAVE_TERRAIN -> R.drawable.img_anime_studio_hero_1797998078324
+                        val presetRes = when (item) {
+                            ThreePreset.SAKURA_NIGHTFALL -> R.drawable.anime_shonen_hero_1798084583827
+                            ThreePreset.MECHA_AURORA -> R.drawable.anime_studio_manga_1798084584264
+                            ThreePreset.NEON_ORBIT -> R.drawable.anime_director_city_1798084602774
+                            ThreePreset.CYBER_VORTEX -> R.drawable.anime_studio_manga_1798084584264
+                            ThreePreset.CRYSTAL_GRID -> R.drawable.anime_shonen_hero_1798084583827
+                            ThreePreset.WAVE_TERRAIN -> R.drawable.anime_director_city_1798084602774
                         }
                         SpecularGlassCard(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(12.dp),
                             borderBrush = if (selected) {
-                                Brush.verticalGradient(listOf(VeloRose.copy(alpha = 0.85f), VeloRose.copy(alpha = 0.25f)))
+                                Brush.verticalGradient(listOf(VeloRose, VeloRose.copy(alpha = 0.45f)))
                             } else {
                                 SpecularBorderBrush
                             },
                             onClick = { vm.setStudioPreset(item) },
                             modifier = Modifier
-                                .width(136.dp)
-                                .height(82.dp)
+                                .width(148.dp)
+                                .height(88.dp)
                         ) {
                             Image(
-                                painter = painterResource(thumbRes),
+                                painter = painterResource(presetRes),
                                 contentDescription = item.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
@@ -580,8 +582,8 @@ fun ThreeStudioScreen(
                                     .background(
                                         Brush.verticalGradient(
                                             listOf(
-                                                Color(0x22050609),
-                                                if (selected) Color(0xDF180B12) else Color(0xD9050609)
+                                                Color.Transparent,
+                                                if (selected) Color(0xD82E1505) else Color(0xD80B0C0F)
                                             )
                                         )
                                     )

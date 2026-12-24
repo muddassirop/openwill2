@@ -66,6 +66,7 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.SpecularBorderBrush
 import com.example.ui.theme.SpecularBorderSoftBrush
 import com.example.ui.theme.VeloBg
+import com.example.ui.theme.VeloRose
 import com.example.ui.theme.VeloSurfaceHigh
 import com.example.ui.theme.VeloTextMuted
 import com.example.ui.theme.VeloTextSecondary
@@ -129,8 +130,8 @@ fun StatusPill(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(999.dp),
-        color = Color(0x99121620),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.11f))
+        color = Color(0xD9191A20),
+        border = BorderStroke(1.dp, FrostWhite.copy(alpha = 0.14f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -232,7 +233,7 @@ fun formatInlineMarkdown(raw: String): AnnotatedString = buildAnnotatedString {
                             fontFamily = JetBrainsMonoFamily,
                             fontSize = 13.5.sp,
                             color = FrostWhite,
-                            background = Color(0xFF1A1F2C)
+                            background = Color(0xFF272932)
                         ),
                         start,
                         length
@@ -298,13 +299,13 @@ fun SyntaxCodeCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color(0xFF0A0C12))
+            .background(Color(0xFF121318))
             .border(1.dp, SpecularBorderBrush, shape)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF121620))
+                .background(Color(0xFF1D1E24))
                 .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -332,11 +333,11 @@ fun SyntaxCodeCard(
                     Icon(
                         Icons.Outlined.PlayArrow,
                         contentDescription = null,
-                        tint = Color(0xFFFF8DAA),
+                        tint = VeloRose,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(3.dp))
-                    Text("Render MP4", color = Color(0xFFFF8DAA), style = MaterialTheme.typography.labelMedium)
+                    Text("Render MP4", color = VeloRose, style = MaterialTheme.typography.labelMedium)
                 }
             } else if (isShell && onRunCode != null) {
                 TextButton(

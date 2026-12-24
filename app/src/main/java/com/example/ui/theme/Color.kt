@@ -3,77 +3,77 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// Openwill Obsidian Pitch & Porcelain Editorial Palette
-val VeloBg = Color(0xFF050609)             // True OLED pitch obsidian
-val VeloBgElevated = Color(0xFF0B0D13)     // Deep smoked obsidian
-val VeloSurface = Color(0xFF10131B)        // Smoked glass fill
-val VeloSurfaceHigh = Color(0xFF181C27)    // Elevated interactive surface
-val VeloSurfaceHighest = Color(0xFF232938) // Pressed / focus surface
-val VeloOutline = Color(0xFF262C3B)
-val VeloOutlineVariant = Color(0xFF161A24)
+// Openwill Anime Studio Palette — Bold Crunchyroll Sunset Orange & Deep Cinema Charcoal
+val VeloBg = Color(0xFF0B0C0F)             // True anime theater black-charcoal
+val VeloBgElevated = Color(0xFF141519)     // Signature Crunchyroll-style dark charcoal
+val VeloSurface = Color(0xFF1D1E24)        // Crisp anime panel surface
+val VeloSurfaceHigh = Color(0xFF272932)    // Elevated interactive card
+val VeloSurfaceHighest = Color(0xFF343742) // Pressed / focus surface
+val VeloOutline = Color(0xFF3C3F4D)        // Clean ink rule
+val VeloOutlineVariant = Color(0xFF252730)
 
-// Restraint-first Signature Accents
-val VeloEmerald = Color(0xFF63E6BE)        // Live status indicator dot only
-val VeloEmeraldDim = Color(0xFF298E71)
-val VeloCobalt = Color(0xFF94BDFF)         // Soft moonlight blue
-val VeloViolet = Color(0xFFC2B2FF)         // Subtle dusk lavender
-val VeloAmber = Color(0xFFF0CB92)          // Warm champagne gold
-val VeloRose = Color(0xFFFF91AE)           // Sakura rose (studio primary mark)
-val VeloCyan = Color(0xFF8DE6F4)           // Glacial mist cyan
-val FrostWhite = Color(0xFFF6F7FA)         // Crisp porcelain white ink
+// Punchy Anime Brand Accents
+val VeloEmerald = Color(0xFF2CE094)        // Live / ready emerald
+val VeloEmeraldDim = Color(0xFF157A50)
+val VeloCobalt = Color(0xFF4DA3FF)         // Crisp anime sky blue
+val VeloViolet = Color(0xFFA78BFA)         // Dusk violet
+val VeloAmber = Color(0xFFFFBA38)          // Golden-hour sunset highlight
+val VeloRose = Color(0xFFFD6301)           // Iconic Openwill Anime Flame Orange (matches launcher icon)
+val VeloCyan = Color(0xFF38BDF8)           // Bright sky cyan
+val FrostWhite = Color(0xFFFFFBF5)         // Clean manga cream-white ink
 
 // Text Hierarchy
-val VeloTextPrimary = Color(0xFFF6F7FA)
-val VeloTextSecondary = Color(0xFF969EB0)
-val VeloTextMuted = Color(0xFF5C6475)
-val VeloOnAccent = Color(0xFF050609)
+val VeloTextPrimary = Color(0xFFFFFBF5)
+val VeloTextSecondary = Color(0xFFB3B7C4)
+val VeloTextMuted = Color(0xFF727788)
+val VeloOnAccent = Color(0xFF101014)
 
-// Directional Specular Glass Brushes (top-lit milled glass)
+// Crisp Anime Panel Border Brushes
 val SpecularBorderBrush = Brush.verticalGradient(
     colors = listOf(
-        Color.White.copy(alpha = 0.20f),
-        Color.White.copy(alpha = 0.06f),
-        Color.White.copy(alpha = 0.02f)
+        Color(0xFFFFFBF5).copy(alpha = 0.20f),
+        Color(0xFFFD6301).copy(alpha = 0.16f),
+        Color(0xFFFFFBF5).copy(alpha = 0.06f)
     )
 )
 
 val SpecularBorderSoftBrush = Brush.verticalGradient(
     colors = listOf(
-        Color.White.copy(alpha = 0.13f),
-        Color.White.copy(alpha = 0.04f),
-        Color.White.copy(alpha = 0.015f)
+        Color(0xFFFFFBF5).copy(alpha = 0.14f),
+        Color(0xFFFFFBF5).copy(alpha = 0.05f),
+        Color(0xFFFFFBF5).copy(alpha = 0.03f)
     )
 )
 
 val GlassSurfaceBrush = Brush.verticalGradient(
     colors = listOf(
-        Color(0xD9161A25),
-        Color(0xD90E1118)
+        Color(0xF0202229),
+        Color(0xF015161B)
     )
 )
 
 val GlassDockBrush = Brush.verticalGradient(
     colors = listOf(
-        Color(0xEB171B26),
-        Color(0xEB0D1017)
+        Color(0xF71E2027),
+        Color(0xF7131419)
     )
 )
 
-// Syntax Highlighting Tokens (refined muted luxury tones for Code viewer)
-val SynKeyword = Color(0xFFCDB6FF)
-val SynString = Color(0xFF8CE5BE)
-val SynComment = Color(0xFF5B6478)
-val SynNumber = Color(0xFFF0CB92)
-val SynType = Color(0xFF94BDFF)
-val SynFunction = Color(0xFF8DE6F4)
-val SynOperator = Color(0xFFFF91AE)
-val SynAnnotation = Color(0xFFF5E2A6)
+// Syntax Highlighting Tokens (crisp anime dark IDE)
+val SynKeyword = Color(0xFFFF7A2E)
+val SynString = Color(0xFF4BE0A0)
+val SynComment = Color(0xFF727788)
+val SynNumber = Color(0xFFFFBA38)
+val SynType = Color(0xFF6BB5FF)
+val SynFunction = Color(0xFF38BDF8)
+val SynOperator = Color(0xFFFF8F6B)
+val SynAnnotation = Color(0xFFFFD166)
 
 // Light fallback
-val VeloLightBg = Color(0xFFF6F7FA)
+val VeloLightBg = Color(0xFFFFFBF5)
 val VeloLightSurface = Color(0xFFFFFFFF)
-val VeloLightSurfaceHigh = Color(0xFFECEFF4)
-val VeloLightOutline = Color(0xFFD5DAE4)
-val VeloLightText = Color(0xFF0B0E14)
-val VeloLightTextMuted = Color(0xFF4E5668)
-val VeloLightPrimary = Color(0xFF0F7A5E)
+val VeloLightSurfaceHigh = Color(0xFFF3EFE8)
+val VeloLightOutline = Color(0xFFD9D3C9)
+val VeloLightText = Color(0xFF141519)
+val VeloLightTextMuted = Color(0xFF5A5D68)
+val VeloLightPrimary = Color(0xFFFD6301)

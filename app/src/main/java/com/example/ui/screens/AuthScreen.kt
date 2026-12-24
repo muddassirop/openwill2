@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -21,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material3.AlertDialog
@@ -46,17 +46,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.core.onGoogleSignInClicked
+import com.example.ui.components.AmbientSkyMode
+import com.example.ui.components.AtelierPosterCanvas
+import com.example.ui.components.OpenwillMark
+import com.example.ui.components.PosterVariant
 import com.example.ui.components.SnowOverlay
 import com.example.ui.theme.FrostWhite
 import com.example.ui.theme.VeloAmber
@@ -92,34 +99,32 @@ fun AuthScreen(
             .fillMaxSize()
             .background(VeloBg)
     ) {
-        // Editorial anime winter aurora & sakura backdrop
+        // Full-bleed cel-shaded Tokyo sunset rooftop anime key visual
         Image(
-            painter = painterResource(R.drawable.img_anime_studio_hero_1797998078324),
+            painter = painterResource(R.drawable.anime_shonen_hero_1798084583827),
             contentDescription = stringResource(R.string.cd_auth_hero),
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(420.dp)
+                .height(480.dp)
         )
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF080A0F).copy(alpha = 0.25f),
-                            Color(0xFF080A0F).copy(alpha = 0.84f),
-                            Color(0xFF080A0F)
-                        ),
-                        startY = 0f,
-                        endY = 1280f
+                        colorStops = arrayOf(
+                            0.00f to Color(0x280B0C0F),
+                            0.36f to Color(0x180B0C0F),
+                            0.60f to Color(0xCC0B0C0F),
+                            0.80f to Color(0xFA0B0C0F),
+                            1.00f to VeloBg
+                        )
                     )
                 )
         )
 
-        // Subtle drifting snowflakes & sakura petals
-        SnowOverlay(enabled = true, mode = com.example.ui.components.AmbientSkyMode.BOTH, flakeCount = 22)
-
+        val authHaptics = LocalHapticFeedback.current
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -127,54 +132,70 @@ fun AuthScreen(
                 .widthIn(max = 460.dp)
                 .align(Alignment.Center)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.Bottom
         ) {
-            Spacer(Modifier.height(108.dp))
+            Spacer(Modifier.weight(1f))
 
-            // Smoked-glass winter emblem
-            Surface(
-                shape = CircleShape,
-                color = Color(0xA6121620),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                modifier = Modifier.size(64.dp)
+            // Iconic Openwill orange anime eye-crest logo badge + katakana eyebrow
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.AcUnit,
-                        contentDescription = null,
-                        tint = FrostWhite,
-                        modifier = Modifier.size(28.dp)
+                Image(
+                    painter = painterResource(R.drawable.openwill_anime_icon_1798084569863),
+                    contentDescription = "Openwill anime emblem",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = "OPENWILL",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 2.8.sp
+                        ),
+                        color = FrostWhite
+                    )
+                    Text(
+                        text = "オープンウィル・アニメ",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp),
+                        color = VeloRose
                     )
                 }
             }
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = FrostWhite
-                )
-                Text(
-                    text = "A quiet, focused AI studio for conversations, media, code, and MP4 creation.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = VeloTextSecondary,
-                    textAlign = TextAlign.Center
-                )
-            }
+            Spacer(Modifier.height(16.dp))
 
-            Spacer(Modifier.height(24.dp))
+            Text(
+                text = "Create anime.\nCode your world.",
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontSize = 38.sp,
+                    lineHeight = 41.sp,
+                    letterSpacing = (-1.1).sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = FrostWhite
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Storyboards, multi-model AI chat, shaders, and 1080p MP4 studio export.",
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp, lineHeight = 21.sp),
+                color = VeloTextSecondary
+            )
+
+            Spacer(Modifier.height(26.dp))
 
             if (errorMessage != null) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
-                    border = BorderStroke(1.dp, VeloRose.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
+                    border = BorderStroke(1.dp, VeloRose.copy(alpha = 0.48f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
                 ) {
                     Text(
                         text = errorMessage.orEmpty(),
@@ -185,119 +206,125 @@ fun AuthScreen(
                 }
             }
 
-            // Smoked Glass Auth Card
-            Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = Color(0xCC11141C),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.11f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            val cm = credentialManager
-                            if (cm == null) {
-                                errorMessage = "Google Sign-In is unavailable on this device. Continue as Guest or with Email."
-                                return@Button
-                            }
-                            isLoading = true
-                            errorMessage = null
-                            onGoogleSignInClicked(
-                                context = context,
-                                credentialManager = cm,
-                                onAuthSuccess = {
-                                    isLoading = false
-                                    onGoogleAuthSuccess()
-                                },
-                                onAuthError = { msg ->
-                                    isLoading = false
-                                    errorMessage = msg
-                                },
-                                scope = scope,
-                                onAuthCancelled = { isLoading = false }
-                            )
+            Button(
+                onClick = {
+                    authHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    val cm = credentialManager
+                    if (cm == null) {
+                        errorMessage = "Google Sign-In is unavailable on this device. Continue as Guest or with Email."
+                        return@Button
+                    }
+                    isLoading = true
+                    errorMessage = null
+                    onGoogleSignInClicked(
+                        context = context,
+                        credentialManager = cm,
+                        onAuthSuccess = {
+                            isLoading = false
+                            onGoogleAuthSuccess()
                         },
-                        enabled = !isLoading,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = FrostWhite,
-                            contentColor = VeloOnAccent
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("google_sign_in_button")
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = VeloOnAccent,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Connecting...", fontWeight = FontWeight.SemiBold)
-                        } else {
-                            Text(
-                                text = stringResource(R.string.sign_in_google),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                            )
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = { showEmailDialog = true },
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("email_sign_in_button")
-                    ) {
-                        Icon(
-                            Icons.Outlined.Email,
-                            contentDescription = null,
-                            tint = FrostWhite,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.sign_in_email),
-                            color = FrostWhite,
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                    }
-
-                    TextButton(
-                        onClick = onContinueGuest,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("guest_sign_in_button")
-                    ) {
-                        Icon(
-                            Icons.Outlined.PersonOutline,
-                            contentDescription = null,
-                            tint = VeloTextSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.continue_guest),
-                            color = VeloTextSecondary,
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                    }
+                        onAuthError = { msg ->
+                            isLoading = false
+                            errorMessage = msg
+                        },
+                        scope = scope,
+                        onAuthCancelled = { isLoading = false }
+                    )
+                },
+                enabled = !isLoading,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = VeloRose,
+                    contentColor = FrostWhite
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .testTag("google_sign_in_button")
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = VeloOnAccent,
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Connecting...", fontWeight = FontWeight.SemiBold)
+                } else {
+                    Text(
+                        text = stringResource(R.string.sign_in_google),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
                 }
             }
 
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        authHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        showEmailDialog = true
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, FrostWhite.copy(alpha = 0.14f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 50.dp)
+                        .testTag("email_sign_in_button")
+                ) {
+                    Icon(
+                        Icons.Outlined.Email,
+                        contentDescription = null,
+                        tint = FrostWhite,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Email",
+                        color = FrostWhite,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        authHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onContinueGuest()
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, FrostWhite.copy(alpha = 0.14f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 50.dp)
+                        .testTag("guest_sign_in_button")
+                ) {
+                    Icon(
+                        Icons.Outlined.PersonOutline,
+                        contentDescription = null,
+                        tint = FrostWhite,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Guest",
+                        color = FrostWhite,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
             Text(
-                text = "Google unlocks cross-device cloud sync. Guest & Email profiles run privately on this device.",
+                text = "Google syncs across devices. Email & Guest run privately on-device.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

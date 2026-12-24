@@ -6,12 +6,12 @@ enum class ThreePreset(
     val subtitle: String,
     val accentHex: String
 ) {
-    SAKURA_NIGHTFALL("sakura_nightfall", "Sakura Nightfall", "Anime crescent moon, aurora & drifting petals", "#FF7E9D"),
-    MECHA_AURORA("mecha_aurora", "Mecha Aurora", "Spinning holographic rings & crystal core", "#67E8F9"),
-    NEON_ORBIT("neon_orbit", "Neon Orbit Rings", "Rotating luminous torus knot & starfield", "#38E8B5"),
-    CYBER_VORTEX("cyber_vortex", "Cyber Vortex", "Spiral particle tunnel in cobalt & cyan", "#75B4FF"),
-    CRYSTAL_GRID("crystal_grid", "Crystal Matrix", "Floating isometric prism cubes with glow", "#B7A2FF"),
-    WAVE_TERRAIN("wave_terrain", "Pulse Terrain", "Harmonic 3D wireframe synth wave", "#FFD08A")
+    SAKURA_NIGHTFALL("sakura_nightfall", "Rooftop Sunset", "Tokyo golden-hour hero frame", "#FD6301"),
+    MECHA_AURORA("mecha_aurora", "Manga Desk", "Speedlines & floating storyboards", "#FF8F47"),
+    NEON_ORBIT("neon_orbit", "Train Crossing", "Shinkai dusk commuter crossing", "#4DA3FF"),
+    CYBER_VORTEX("cyber_vortex", "Cut Sequence", "Action storyboard frame burst", "#FFBA38"),
+    CRYSTAL_GRID("crystal_grid", "Skyline Flare", "Backlit rooftop wind loop", "#A78BFA"),
+    WAVE_TERRAIN("wave_terrain", "Golden Track", "Warm evening rail perspective", "#2CE094")
 }
 
 object ThreeJsTemplates {
