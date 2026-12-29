@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -108,7 +109,7 @@ fun TerminalScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF0A0C12))
+                .background(VeloBgElevated)
         ) {
             Column(
                 modifier = Modifier
@@ -232,36 +233,66 @@ private fun ConsolePane(vm: VeloCodeViewModel, lines: List<TerminalLine>) {
         }
 
         // Terminal output log
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp),
-            contentPadding = PaddingValues(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            items(lines, key = { it.id }) { line ->
-                val color = when (line.type) {
-                    TerminalLineType.COMMAND -> VeloEmerald
-                    TerminalLineType.SUCCESS -> VeloEmerald.copy(alpha = 0.9f)
-                    TerminalLineType.ERROR -> VeloRose
-                    TerminalLineType.ACCENT -> VeloCobalt
-                    TerminalLineType.DIM -> VeloTextMuted
-                    TerminalLineType.OUTPUT -> MaterialTheme.colorScheme.onBackground
+        if (lines.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    EmptyStatePanel(
+                        icon = Icons.Outlined.Terminal,
+                        title = "Console ready",
+                        subtitle = "Run workspace commands, inspect Git status, or launch PowerShell render macros right on-device."
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("help", "ls", "git status").forEach { starter ->
+                            FilterChip(
+                                selected = false,
+                                onClick = { vm.runTerminalCommand(starter) },
+                                label = { Text(starter, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp) }
+                            )
+                        }
+                    }
                 }
-                Text(
-                    text = line.text,
-                    fontFamily = JetBrainsMonoFamily,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = color
-                )
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                items(lines, key = { it.id }) { line ->
+                    val color = when (line.type) {
+                        TerminalLineType.COMMAND -> VeloEmerald
+                        TerminalLineType.SUCCESS -> VeloEmerald.copy(alpha = 0.9f)
+                        TerminalLineType.ERROR -> VeloRose
+                        TerminalLineType.ACCENT -> VeloCobalt
+                        TerminalLineType.DIM -> VeloTextMuted
+                        TerminalLineType.OUTPUT -> MaterialTheme.colorScheme.onBackground
+                    }
+                    Text(
+                        text = line.text,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = color
+                    )
+                }
             }
         }
 
         // Prompt bar
-        Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF0A0C12))) {
+        Column(modifier = Modifier.fillMaxWidth().background(VeloBgElevated)) {
             HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
             Row(
                 modifier = Modifier
@@ -277,21 +308,36 @@ private fun ConsolePane(vm: VeloCodeViewModel, lines: List<TerminalLine>) {
                     color = FrostWhite,
                     fontSize = 15.sp
                 )
-                BasicTextField(
-                    value = cmdInput,
-                    onValueChange = { cmdInput = it },
-                    textStyle = TextStyle(
-                        fontFamily = JetBrainsMonoFamily,
-                        fontSize = 13.sp,
-                        color = FrostWhite
-                    ),
-                    cursorBrush = SolidColor(FrostWhite),
-                    singleLine = true,
+                Box(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(vertical = 8.dp)
-                        .testTag("terminal_command_input")
-                )
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (cmdInput.isEmpty()) {
+                        Text(
+                            text = "Type command (try: help, ls, git status)",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 12.5.sp,
+                            color = VeloTextMuted,
+                            maxLines = 1
+                        )
+                    }
+                    BasicTextField(
+                        value = cmdInput,
+                        onValueChange = { cmdInput = it },
+                        textStyle = TextStyle(
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 13.sp,
+                            color = FrostWhite
+                        ),
+                        cursorBrush = SolidColor(FrostWhite),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("terminal_command_input")
+                    )
+                }
                 IconButton(
                     onClick = {
                         if (cmdInput.isNotBlank()) {

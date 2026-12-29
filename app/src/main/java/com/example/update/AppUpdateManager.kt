@@ -104,6 +104,38 @@ object AppUpdateManager {
         return Result.success(validated)
     }
 
+    internal fun isNewerVersion(remoteCode: Int, currentCode: Int): Boolean =
+        remoteCode > 0 && remoteCode > currentCode
+
+    internal fun parseVersionJson(
+        rawJson: String,
+        currentVersionCode: Int
+    ): Result<RemoteAppVersion?> = runCatching {
+        val json = JSONObject(rawJson)
+        val latestCode = json.optInt("latestVersionCode", -1)
+        val apkUrlRaw = json.optString("apkUrl").trim()
+        val releaseNotes = json.optString("releaseNotes").trim()
+            .ifBlank { "New build available with improvements and fixes." }
+        val latestName = json.optString("latestVersionName").trim()
+            .ifBlank { "Build $latestCode" }
+
+        require(latestCode > 0) { "version.json is missing a valid latestVersionCode." }
+        val safeApkUrl = validateHttpsPublicUrl(apkUrlRaw).getOrElse {
+            throw IllegalArgumentException("Invalid apkUrl in version.json: ${it.localizedMessage}")
+        }
+
+        if (isNewerVersion(latestCode, currentVersionCode)) {
+            RemoteAppVersion(
+                latestVersionCode = latestCode,
+                latestVersionName = latestName,
+                apkUrl = safeApkUrl,
+                releaseNotes = releaseNotes
+            )
+        } else {
+            null
+        }
+    }
+
     suspend fun checkForUpdate(
         versionJsonUrl: String,
         currentVersionCode: Int = BuildConfig.VERSION_CODE
@@ -132,37 +164,7 @@ object AppUpdateManager {
                             IllegalStateException("version.json response is empty or too large.")
                         )
                     }
-                    val json = JSONObject(String(bodyBytes, Charsets.UTF_8))
-                    val latestCode = json.optInt("latestVersionCode", -1)
-                    val apkUrlRaw = json.optString("apkUrl").trim()
-                    val releaseNotes = json.optString("releaseNotes").trim()
-                        .ifBlank { "New build available with improvements and fixes." }
-                    val latestName = json.optString("latestVersionName").trim()
-                        .ifBlank { "Build $latestCode" }
-
-                    if (latestCode <= 0) {
-                        return@withTimeoutOrNull Result.failure<RemoteAppVersion?>(
-                            IllegalStateException("version.json is missing a valid latestVersionCode.")
-                        )
-                    }
-                    val safeApkUrl = validateHttpsPublicUrl(apkUrlRaw).getOrElse {
-                        return@withTimeoutOrNull Result.failure<RemoteAppVersion?>(
-                            IllegalArgumentException("Invalid apkUrl in version.json: ${it.localizedMessage}")
-                        )
-                    }
-
-                    if (latestCode > currentVersionCode) {
-                        Result.success(
-                            RemoteAppVersion(
-                                latestVersionCode = latestCode,
-                                latestVersionName = latestName,
-                                apkUrl = safeApkUrl,
-                                releaseNotes = releaseNotes
-                            )
-                        )
-                    } else {
-                        Result.success(null)
-                    }
+                    parseVersionJson(String(bodyBytes, Charsets.UTF_8), currentVersionCode)
                 }
             }
             result ?: Result.failure(IllegalStateException("Update check timed out."))

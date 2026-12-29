@@ -215,17 +215,7 @@ class AiEngine {
         apiKey: String
     ): Result<List<String>> = withContext(Dispatchers.IO) {
         try {
-            val clean = baseUrl.trimEnd('/')
-            val url = when (protocol) {
-                ProviderProtocol.OLLAMA -> if (clean.endsWith("/api/tags")) clean else "$clean/api/tags"
-                else -> {
-                    when {
-                        clean.endsWith("/models") -> clean
-                        clean.endsWith("/chat/completions") -> clean.removeSuffix("/chat/completions") + "/models"
-                        else -> "$clean/models"
-                    }
-                }
-            }
+            val url = buildModelsUrl(baseUrl, protocol)
 
             val reqBuilder = Request.Builder()
                 .url(url)
@@ -239,31 +229,12 @@ class AiEngine {
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(
-                        IllegalStateException("HTTP ${response.code}: ${body.take(140).ifBlank { response.message }}")
+                        IllegalStateException(
+                            "HTTP ${response.code}: ${body.take(140).ifBlank { response.message }}"
+                        )
                     )
                 }
-                val json = JSONObject(body)
-                val models = mutableListOf<String>()
-                if (protocol == ProviderProtocol.OLLAMA) {
-                    val arr = json.optJSONArray("models")
-                    if (arr != null) {
-                        for (i in 0 until arr.length()) {
-                            val name = arr.optJSONObject(i)?.optString("name").orEmpty()
-                            if (name.isNotBlank()) models.add(name)
-                        }
-                    }
-                } else {
-                    val arr = json.optJSONArray("data") ?: json.optJSONArray("models")
-                    if (arr != null) {
-                        for (i in 0 until arr.length()) {
-                            val obj = arr.optJSONObject(i)
-                            val id = obj?.optString("id")?.takeIf { it.isNotBlank() }
-                                ?: obj?.optString("name").orEmpty()
-                            if (id.isNotBlank()) models.add(id)
-                        }
-                    }
-                }
-                val unique = models.distinct().take(100)
+                val unique = parseModelListJson(body, protocol)
                 if (unique.isEmpty()) {
                     Result.failure(IllegalStateException("Connected, but no models were listed by this endpoint."))
                 } else {
@@ -274,7 +245,7 @@ class AiEngine {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Model discovery failed for $baseUrl", e)
-            Result.failure(e)
+            Result.failure(IllegalStateException(friendlyNetworkError(e), e))
         }
     }
 
@@ -331,10 +302,55 @@ class AiEngine {
         emit(reply)
     }.flowOn(Dispatchers.IO)
 
-    private fun isRetryableProviderCode(code: Int): Boolean =
+    internal fun isRetryableProviderCode(code: Int): Boolean =
         code == 408 || code == 425 || code == 429 || code in 500..599
 
-    private fun extractCustomProviderText(raw: String, protocol: ProviderProtocol): String {
+    internal fun buildModelsUrl(baseUrl: String, protocol: ProviderProtocol): String {
+        val clean = baseUrl.trim().trimEnd('/')
+        return when (protocol) {
+            ProviderProtocol.OLLAMA -> if (clean.endsWith("/api/tags")) clean else "$clean/api/tags"
+            else -> when {
+                clean.endsWith("/models") -> clean
+                clean.endsWith("/chat/completions") -> clean.removeSuffix("/chat/completions") + "/models"
+                else -> "$clean/models"
+            }
+        }
+    }
+
+    internal fun parseModelListJson(body: String, protocol: ProviderProtocol): List<String> {
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
+        val models = mutableListOf<String>()
+        if (protocol == ProviderProtocol.OLLAMA) {
+            val arr = json.optJSONArray("models")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val name = arr.optJSONObject(i)?.optString("name").orEmpty()
+                    if (name.isNotBlank()) models.add(name)
+                }
+            }
+        } else {
+            val arr = json.optJSONArray("data") ?: json.optJSONArray("models")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i)
+                    val id = obj?.optString("id")?.takeIf { it.isNotBlank() }
+                        ?: obj?.optString("name").orEmpty()
+                    if (id.isNotBlank()) models.add(id)
+                }
+            }
+        }
+        return models.distinct().take(100)
+    }
+
+    internal fun friendlyNetworkError(t: Throwable): String = when (t) {
+        is java.net.UnknownHostException -> "No internet connection or host not found. Check your network and try again."
+        is java.net.SocketTimeoutException -> "The server took too long to respond. Tap Retry to try again."
+        is javax.net.ssl.SSLException -> "Secure connection (HTTPS) failed. Check the provider URL and device clock."
+        is java.net.ConnectException -> "Could not connect to the server. Make sure the endpoint URL is reachable."
+        else -> t.localizedMessage?.takeIf { it.isNotBlank() } ?: "Network request failed. Please try again."
+    }
+
+    internal fun extractCustomProviderText(raw: String, protocol: ProviderProtocol): String {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return ""
 
@@ -541,7 +557,7 @@ class AiEngine {
                         else -> e.localizedMessage?.take(36)?.ifBlank { "No response" } ?: "No response"
                     }
                 } else {
-                    return@withContext Result.failure(e)
+                    return@withContext Result.failure(IllegalStateException(friendlyNetworkError(e), e))
                 }
             }
 

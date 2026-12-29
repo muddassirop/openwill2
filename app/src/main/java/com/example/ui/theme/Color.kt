@@ -24,8 +24,8 @@ val FrostWhite = Color(0xFFFFFBF5)         // Clean manga cream-white ink
 
 // Text Hierarchy
 val VeloTextPrimary = Color(0xFFFFFBF5)
-val VeloTextSecondary = Color(0xFFB3B7C4)
-val VeloTextMuted = Color(0xFF727788)
+val VeloTextSecondary = Color(0xFFBDC1CE)
+val VeloTextMuted = Color(0xFF9197AA)
 val VeloOnAccent = Color(0xFF101014)
 
 // Crisp Anime Panel Border Brushes

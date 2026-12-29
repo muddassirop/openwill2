@@ -161,6 +161,12 @@ interface VeloCacheDao {
     @Query("DELETE FROM cached_thread_messages WHERE threadId = :threadId")
     suspend fun deleteMessagesForThread(threadId: String)
 
+    @Query(
+        "SELECT DISTINCT threadId FROM cached_thread_messages " +
+            "WHERE userId = :userId AND LOWER(content) LIKE '%' || LOWER(:query) || '%'"
+    )
+    suspend fun searchThreadIds(userId: String, query: String): List<String>
+
     // --- LOCAL PROVIDERS & DISCOVERED MODELS ---
     @Query("SELECT * FROM cached_providers WHERE userId = :userId ORDER BY name ASC")
     fun observeProviders(userId: String): Flow<List<CachedProviderEntity>>

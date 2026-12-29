@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,6 +51,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Menu
@@ -56,6 +59,9 @@ import androidx.compose.material.icons.outlined.MovieCreation
 import androidx.compose.material.icons.outlined.NorthEast
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -74,6 +80,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -108,6 +115,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.core.LocalKeyStore
 import com.example.data.AttachmentKind
 import com.example.data.DraftAttachment
 import com.example.data.ModelOption
@@ -132,6 +140,7 @@ import com.example.ui.theme.SpaceGroteskFamily
 import com.example.ui.theme.SpecularBorderBrush
 import com.example.ui.theme.SpecularBorderSoftBrush
 import com.example.ui.theme.VeloBg
+import com.example.ui.theme.VeloBgElevated
 import com.example.ui.theme.VeloEmerald
 import com.example.ui.theme.VeloOnAccent
 import com.example.ui.theme.VeloRose
@@ -162,14 +171,25 @@ fun OpenwillChatScreen(
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val keyStore = remember(context) { LocalKeyStore(context) }
+    var onboardingDismissed by remember { mutableStateOf(keyStore.isOnboardingDismissed()) }
     var prompt by remember { mutableStateOf("") }
     var showModelSheet by remember { mutableStateOf(false) }
     var showAttachSheet by remember { mutableStateOf(false) }
     var showSkillsSheet by remember { mutableStateOf(false) }
     var showCreateSkillDialog by remember { mutableStateOf(false) }
+    var showChatSearch by remember { mutableStateOf(false) }
+    var chatSearchQuery by remember { mutableStateOf("") }
+    var showExportSheet by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
     val listState = rememberLazyListState()
     val equippedSkills = remember(skills, activeSkillIds) { skills.filter { it.id in activeSkillIds } }
     val isEmptyHome = messages.isEmpty() && !aiBusy && streamingText.isEmpty()
+    val displayedMessages = remember(messages, chatSearchQuery, showChatSearch) {
+        val q = chatSearchQuery.trim().lowercase()
+        if (!showChatSearch || q.isEmpty()) messages
+        else messages.filter { it.content.lowercase().contains(q) }
+    }
 
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -294,13 +314,108 @@ fun OpenwillChatScreen(
                     }
                 }
 
+                if (messages.isNotEmpty()) {
+                    GlassCircleIconButton(
+                        icon = Icons.Outlined.Search,
+                        contentDescription = stringResource(R.string.cd_search_chat),
+                        onClick = {
+                            showChatSearch = !showChatSearch
+                            if (!showChatSearch) chatSearchQuery = ""
+                        },
+                        showBackdrop = false,
+                        modifier = Modifier.testTag("chat_search_toggle_button")
+                    )
+                    GlassCircleIconButton(
+                        icon = Icons.Outlined.Share,
+                        contentDescription = stringResource(R.string.cd_export_chat),
+                        onClick = { showExportSheet = true },
+                        showBackdrop = false,
+                        modifier = Modifier.testTag("chat_export_button")
+                    )
+                }
+
                 GlassCircleIconButton(
                     icon = Icons.Outlined.Add,
                     contentDescription = stringResource(R.string.cd_new_chat),
-                    onClick = { vm.startNewChat() },
+                    onClick = {
+                        showChatSearch = false
+                        chatSearchQuery = ""
+                        vm.startNewChat()
+                    },
                     showBackdrop = isEmptyHome,
                     modifier = Modifier.testTag("new_chat_button")
                 )
+            }
+
+            AnimatedVisibility(visible = showChatSearch && messages.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = VeloSurface,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.Search,
+                            contentDescription = null,
+                            tint = VeloTextMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Box(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
+                            if (chatSearchQuery.isEmpty()) {
+                                Text(
+                                    text = "Search in this chat…",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = VeloTextMuted
+                                )
+                            }
+                            BasicTextField(
+                                value = chatSearchQuery,
+                                onValueChange = { chatSearchQuery = it },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    fontFamily = InterFamily,
+                                    fontSize = 14.sp,
+                                    color = FrostWhite
+                                ),
+                                cursorBrush = SolidColor(FrostWhite),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("chat_search_input")
+                            )
+                        }
+                        if (chatSearchQuery.isNotBlank()) {
+                            Text(
+                                text = "${displayedMessages.size} match${if (displayedMessages.size == 1) "" else "es"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VeloTextSecondary
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                if (chatSearchQuery.isNotEmpty()) {
+                                    chatSearchQuery = ""
+                                } else {
+                                    showChatSearch = false
+                                }
+                            },
+                            modifier = Modifier.testTag("chat_search_clear_button")
+                        ) {
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.cd_clear_search),
+                                tint = VeloTextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
             }
 
             // Main body
@@ -353,6 +468,78 @@ fun OpenwillChatScreen(
                             color = FrostWhite.copy(alpha = 0.78f),
                             modifier = Modifier.widthIn(max = 320.dp)
                         )
+                    }
+
+                    // Dismissible first-run workspace guide explaining Chat, Editor, Terminal & 3D Studio
+                    AnimatedVisibility(visible = !onboardingDismissed) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = VeloSurface.copy(alpha = 0.94f),
+                            border = BorderStroke(1.dp, VeloRose.copy(alpha = 0.30f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 22.dp)
+                                .testTag("onboarding_tour_card")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Quick tour",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = FrostWhite
+                                        )
+                                        Text(
+                                            text = "Works offline in Guest mode. Tap any area to jump in.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = VeloTextSecondary
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            keyStore.setOnboardingDismissed(true)
+                                            onboardingDismissed = true
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("onboarding_dismiss_button")
+                                    ) {
+                                        Text("Got it", color = VeloRose, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                HorizontalDivider(color = Hairline)
+                                QuickTourRow(
+                                    icon = Icons.Outlined.AutoAwesome,
+                                    title = "Chat & AI Models",
+                                    subtitle = "Brainstorm shots, shaders, and code. Built-in Gemini works without a key.",
+                                    onClick = { showModelSheet = true }
+                                )
+                                QuickTourRow(
+                                    icon = Icons.Outlined.Description,
+                                    title = "Files (Code Editor)",
+                                    subtitle = "Edit HTML, Three.js, Kotlin, and scripts with syntax highlighting.",
+                                    onClick = { vm.selectDestination(OpenwillDestination.FILES) }
+                                )
+                                QuickTourRow(
+                                    icon = Icons.Outlined.Terminal,
+                                    title = "Tools (Terminal & Git)",
+                                    subtitle = "Run workspace commands, track commits, and launch macros.",
+                                    onClick = { vm.selectDestination(OpenwillDestination.TOOLS) }
+                                )
+                                QuickTourRow(
+                                    icon = Icons.Outlined.MovieCreation,
+                                    title = "3D Studio",
+                                    subtitle = "Preview WebGL scenes live and export MP4 clips on-device.",
+                                    onClick = { vm.selectDestination(OpenwillDestination.STUDIO) }
+                                )
+                            }
+                        }
                     }
 
                     // Horizontal Full-Art Cel-Shaded Anime Showcase Carousel
@@ -499,7 +686,23 @@ fun OpenwillChatScreen(
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(22.dp)
                     ) {
-                        items(messages, key = { it.id }) { msg ->
+                        if (showChatSearch && chatSearchQuery.isNotBlank() && displayedMessages.isEmpty()) {
+                            item(key = "chat_search_empty") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 36.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "No messages match \"$chatSearchQuery\".",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = VeloTextSecondary
+                                    )
+                                }
+                            }
+                        }
+                        items(displayedMessages, key = { it.id }) { msg ->
                             Box(modifier = Modifier.animateItem()) {
                                 ConversationalMessageRow(
                                     msg = msg,
@@ -524,7 +727,7 @@ fun OpenwillChatScreen(
                                 if (streamingText.isEmpty()) {
                                     Surface(
                                         shape = RoundedCornerShape(16.dp),
-                                        color = Color(0xFF0E121B),
+                                        color = VeloSurface,
                                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -540,7 +743,7 @@ fun OpenwillChatScreen(
                                                 color = if (activeToolStatus != null) VeloRose else FrostWhite,
                                                 strokeWidth = 2.dp
                                             )
-                                            Column(modifier = Modifier.weight(1f)) {
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text(
                                                     text = activeToolStatus ?: "Thinking…",
                                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
@@ -554,8 +757,18 @@ fun OpenwillChatScreen(
                                                     fontSize = 10.5.sp,
                                                     color = VeloTextMuted
                                                 )
+                                                if (elapsedSeconds >= 10) {
+                                                    Text(
+                                                        text = "Still working — reasoning or slow API endpoints can take a moment.",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = VeloTextSecondary
+                                                    )
+                                                }
                                             }
-                                            TextButton(onClick = { vm.stopAiRequest() }) {
+                                            TextButton(
+                                                onClick = { vm.stopAiRequest() },
+                                                modifier = Modifier.minimumInteractiveComponentSize()
+                                            ) {
                                                 Text("Stop", color = VeloRose, style = MaterialTheme.typography.labelMedium)
                                             }
                                         }
@@ -564,7 +777,7 @@ fun OpenwillChatScreen(
                                     if (activeToolStatus != null) {
                                         Surface(
                                             shape = RoundedCornerShape(999.dp),
-                                            color = Color(0xFF131823),
+                                            color = VeloSurfaceHigh,
                                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
                                             modifier = Modifier.testTag("tool_status_pill")
                                         ) {
@@ -638,7 +851,7 @@ fun OpenwillChatScreen(
                                 }
                             },
                             shape = CircleShape,
-                            color = Color(0xE6141925),
+                            color = VeloSurfaceHigh.copy(alpha = 0.94f),
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
                             shadowElevation = 6.dp,
                             modifier = Modifier
@@ -660,8 +873,8 @@ fun OpenwillChatScreen(
 
             if (aiError != null) {
                 Surface(
-                    color = Color(0xFF211119),
-                    border = BorderStroke(1.dp, VeloRose.copy(alpha = 0.42f)),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -672,39 +885,57 @@ fun OpenwillChatScreen(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = aiError,
-                            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
-                            color = Color(0xFFFFB4C6)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.ErrorOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp).padding(top = 1.dp)
+                            )
+                            Text(
+                                text = aiError,
+                                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                                color = FrostWhite,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                onClick = { vm.retryLastPrompt() },
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.retryLastPrompt()
+                                },
                                 shape = RoundedCornerShape(999.dp),
                                 color = FrostWhite,
-                                modifier = Modifier.testTag("chat_retry_button")
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("chat_retry_button")
                             ) {
                                 Text(
                                     "Retry",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = VeloOnAccent,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
                             Surface(
                                 onClick = { vm.selectDestination(OpenwillDestination.FLOW) },
                                 shape = RoundedCornerShape(999.dp),
-                                color = Color(0xFF2B1B24),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                                color = VeloSurfaceHigh,
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                                modifier = Modifier.minimumInteractiveComponentSize()
                             ) {
                                 Text(
                                     "Open APIs",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = FrostWhite,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
                             Spacer(Modifier.weight(1f))
@@ -919,11 +1150,90 @@ fun OpenwillChatScreen(
         }
     }
 
+    // Export / Share Chat Sheet
+    if (showExportSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showExportSheet = false },
+            containerColor = VeloBgElevated
+        ) {
+            val chatTitle = remember(messages) { vm.activeThreadTitle() }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Export conversation", style = MaterialTheme.typography.headlineSmall, color = FrostWhite)
+                    Text(
+                        text = "$chatTitle • ${messages.size} message${if (messages.size == 1) "" else "s"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = VeloTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AttachOptionTile(
+                        icon = Icons.Outlined.Description,
+                        label = "Markdown",
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("export_markdown_button"),
+                        onClick = {
+                            showExportSheet = false
+                            val md = vm.exportActiveChatMarkdown()
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/markdown"
+                                putExtra(Intent.EXTRA_SUBJECT, chatTitle)
+                                putExtra(Intent.EXTRA_TEXT, md)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(intent, "Share chat as Markdown")) }
+                        }
+                    )
+                    AttachOptionTile(
+                        icon = Icons.Outlined.Share,
+                        label = "Plain Text",
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("export_text_button"),
+                        onClick = {
+                            showExportSheet = false
+                            val txt = vm.exportActiveChatPlainText()
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, chatTitle)
+                                putExtra(Intent.EXTRA_TEXT, txt)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(intent, "Share chat as Text")) }
+                        }
+                    )
+                    AttachOptionTile(
+                        icon = Icons.Outlined.ContentCopy,
+                        label = "Copy MD",
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("export_copy_md_button"),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            clipboard.setText(AnnotatedString(vm.exportActiveChatMarkdown()))
+                            showExportSheet = false
+                        }
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
     // Attachment Picker Sheet
     if (showAttachSheet) {
         ModalBottomSheet(
             onDismissRequest = { showAttachSheet = false },
-            containerColor = Color(0xFF141519)
+            containerColor = VeloBgElevated
         ) {
             Column(
                 modifier = Modifier
@@ -986,7 +1296,16 @@ fun OpenwillChatScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Models", style = MaterialTheme.typography.headlineSmall, color = FrostWhite, modifier = Modifier.weight(1f))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Models", style = MaterialTheme.typography.headlineSmall, color = FrostWhite)
+                        Text(
+                            text = "Active: $activeModelLabel",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = VeloTextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     TextButton(onClick = {
                         showModelSheet = false
                         vm.selectDestination(OpenwillDestination.FLOW)
@@ -997,7 +1316,7 @@ fun OpenwillChatScreen(
                     }
                 }
                 LazyColumn(
-                    modifier = Modifier.height(340.dp),
+                    modifier = Modifier.heightIn(max = 380.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     grouped.forEach { (providerName, options) ->
@@ -1012,10 +1331,12 @@ fun OpenwillChatScreen(
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (selected) VeloSurfaceHigh else Color.Transparent,
-                                border = if (selected) BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)) else null,
+                                border = if (selected) BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)) else null,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
                                     .clickable {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         vm.selectModel(opt)
                                         showModelSheet = false
                                     }
@@ -1027,7 +1348,7 @@ fun OpenwillChatScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(opt.displayName, style = MaterialTheme.typography.titleSmall, color = FrostWhite)
                                         Text(
-                                            text = if (opt.isBuiltIn) "${opt.badge} • Built-in" else opt.modelId,
+                                            text = if (opt.isBuiltIn) "${opt.badge} • Built-in • No key needed" else "${opt.modelId} • On-device key",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = VeloTextSecondary,
                                             maxLines = 1,
@@ -1035,7 +1356,7 @@ fun OpenwillChatScreen(
                                         )
                                     }
                                     if (selected) {
-                                        Icon(Icons.Outlined.Check, contentDescription = null, tint = VeloEmerald, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Outlined.Check, contentDescription = "Selected model", tint = VeloEmerald, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -1614,24 +1935,45 @@ private fun ConversationalMessageRow(
                 }
             }
             if (msg.id != "streaming") {
+                val msgHaptics = LocalHapticFeedback.current
+                val actionScope = rememberCoroutineScope()
+                var copied by remember(msg.id) { mutableStateOf(false) }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     IconButton(
-                        onClick = { clipboard.setText(AnnotatedString(msg.content)) },
+                        onClick = {
+                            msgHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            clipboard.setText(AnnotatedString(msg.content))
+                            copied = true
+                            actionScope.launch {
+                                kotlinx.coroutines.delay(1500L)
+                                copied = false
+                            }
+                        },
                         modifier = Modifier.testTag("copy_message_button")
                     ) {
                         Icon(
-                            Icons.Outlined.ContentCopy,
-                            contentDescription = "Copy response",
-                            tint = VeloTextMuted,
-                            modifier = Modifier.size(15.dp)
+                            if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                            contentDescription = if (copied) "Copied" else "Copy response",
+                            tint = if (copied) VeloEmerald else VeloTextMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    if (copied) {
+                        Text(
+                            text = "Copied",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = VeloEmerald
                         )
                     }
                     if (onRegenerate != null) {
                         IconButton(
-                            onClick = onRegenerate,
+                            onClick = {
+                                msgHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onRegenerate()
+                            },
                             modifier = Modifier.testTag("regenerate_message_button")
                         ) {
                             Icon(
@@ -1666,7 +2008,7 @@ private fun AssistantTextBlock(text: String) {
         if (receiptLines.isNotEmpty()) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF10141D),
+                color = VeloBgElevated,
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1695,6 +2037,60 @@ private fun AssistantTextBlock(text: String) {
                 color = FrostWhite.copy(alpha = 0.94f)
             )
         }
+    }
+}
+
+@Composable
+private fun QuickTourRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = VeloSurfaceHigh,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = VeloRose,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = FrostWhite
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = VeloTextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = VeloTextMuted,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 

@@ -234,7 +234,7 @@ fun ThreeStudioScreen(
                             color = FrostWhite
                         )
                         Text(
-                            "Create MP4 videos on-device or export Three.js scripts",
+                            "Preview animated 3D/WebGL scenes and export MP4 on-device",
                             style = MaterialTheme.typography.labelSmall,
                             color = VeloTextSecondary
                         )
@@ -282,23 +282,32 @@ fun ThreeStudioScreen(
                             border = BorderStroke(1.dp, StudioGlassBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    "No .html or .js scenes in workspace yet.",
+                                    "No .html or .js scenes in this workspace yet. Generate a starter scene.js to edit in Files, or switch to ready-made Presets.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = VeloTextSecondary,
-                                    modifier = Modifier.weight(1f)
+                                    color = VeloTextSecondary
                                 )
-                                Button(
-                                    onClick = { vm.saveStudioPresetToWorkspace() },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = FrostWhite, contentColor = VeloOnAccent)
-                                ) {
-                                    Text("Create scene.js", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = { vm.setStudioMode(0) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, StudioGlassBorder),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Browse Presets", fontSize = 12.sp, color = FrostWhite)
+                                    }
+                                    Button(
+                                        onClick = { vm.saveStudioPresetToWorkspace() },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = FrostWhite, contentColor = VeloOnAccent),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Create scene.js", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
                                 }
                             }
                         }

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Refresh
@@ -36,6 +37,8 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,6 +71,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -96,6 +101,7 @@ import com.example.ui.theme.VeloOutline
 import com.example.ui.theme.VeloRose
 import com.example.ui.theme.VeloSurface
 import com.example.ui.theme.VeloSurfaceHigh
+import com.example.ui.theme.VeloTextMuted
 import com.example.ui.theme.VeloTextSecondary
 
 private val FlowGlassBorder = Color.White.copy(alpha = 0.085f)
@@ -271,6 +277,7 @@ fun WorkflowScreen(
         var name by remember { mutableStateOf("") }
         var baseUrl by remember { mutableStateOf("https://openrouter.ai/api/v1") }
         var apiKey by remember { mutableStateOf("") }
+        var showApiKey by remember { mutableStateOf(false) }
         var protocol by remember { mutableStateOf(ProviderProtocol.OPENAI_COMPAT) }
 
         AlertDialog(
@@ -327,7 +334,18 @@ fun WorkflowScreen(
                         value = apiKey,
                         onValueChange = { apiKey = it },
                         label = { Text("API Key (optional, on-device only)") },
-                        visualTransformation = PasswordVisualTransformation(),
+                        supportingText = {
+                            Text("Stored locally on this device only. Never synced to Firebase or logged.")
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { showApiKey = !showApiKey }) {
+                                Icon(
+                                    if (showApiKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = if (showApiKey) "Hide API key" else "Show API key"
+                                )
+                            }
+                        },
+                        visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("provider_key_input")
                     )
@@ -398,7 +416,8 @@ private fun PresetChip(label: String, onClick: () -> Unit) {
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
         color = VeloSurfaceHigh,
-        border = BorderStroke(1.dp, VeloOutline)
+        border = BorderStroke(1.dp, VeloOutline),
+        modifier = Modifier.minimumInteractiveComponentSize()
     ) {
         Text(
             text = label,
@@ -538,6 +557,40 @@ private fun ProvidersPane(
             }
         }
 
+        item {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = VeloSurfaceHigh.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, VeloEmerald.copy(alpha = 0.28f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.Lock,
+                        contentDescription = null,
+                        tint = VeloEmerald,
+                        modifier = Modifier.size(18.dp).padding(top = 1.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "Your keys stay on this device",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = FrostWhite
+                        )
+                        Text(
+                            "Custom API keys are saved only in app-private local storage. They are never uploaded to Firebase, never logged, and only sent to the provider URL you choose.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = VeloTextSecondary
+                        )
+                    }
+                }
+            }
+        }
+
         if (testResult != null) {
             item {
                 Surface(
@@ -586,6 +639,38 @@ private fun ProvidersPane(
         }
 
         // Custom Providers with Auto-Discovered Multi-Model Chips
+        if (providers.isEmpty()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = VeloSurface.copy(alpha = 0.82f),
+                    border = BorderStroke(1.dp, FlowGlassBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        EmptyStatePanel(
+                            icon = Icons.Outlined.Key,
+                            title = "No custom APIs yet",
+                            subtitle = "Built-in Gemini works out of the box. Connect OpenRouter, OpenAI, Groq, or a local Ollama server with your own on-device key."
+                        )
+                        OutlinedButton(
+                            onClick = onAdd,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                            modifier = Modifier.testTag("empty_add_provider_button")
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, tint = FrostWhite, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Connect Provider", color = FrostWhite)
+                        }
+                    }
+                }
+            }
+        }
         items(providers, key = { it.id }) { provider ->
             val isProviderActive = activeProviderId == provider.id
             val hasKey = vm.hasLocalApiKey(provider.id)
@@ -648,7 +733,7 @@ private fun ProvidersPane(
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         StatusPill(
-                            if (hasKey) "Key Local" else "No Key",
+                            if (hasKey) "Key on-device" else "No key saved",
                             if (hasKey) VeloEmerald else VeloAmber,
                             icon = Icons.Outlined.Key
                         )
@@ -815,12 +900,18 @@ private fun SettingsPane(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            "Check automatically on startup",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = FrostWhite.copy(alpha = 0.88f),
-                            modifier = Modifier.weight(1f)
-                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "Check automatically on startup",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = FrostWhite.copy(alpha = 0.88f)
+                            )
+                            Text(
+                                "Paused during launch stabilization — tap Save & Check Now anytime.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VeloTextMuted
+                            )
+                        }
                         Switch(
                             checked = autoUpdateCheckEnabled,
                             onCheckedChange = onToggleAutoUpdateCheck,

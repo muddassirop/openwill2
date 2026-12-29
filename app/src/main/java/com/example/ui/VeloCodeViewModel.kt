@@ -13,6 +13,7 @@ import com.example.ai.OpenwillAgentTools
 import com.example.core.LocalKeyStore
 import com.example.core.MediaHelper
 import com.example.data.BuiltInSkills
+import com.example.data.ChatExportFormatter
 import com.example.data.ChatThread
 import com.example.data.CodeFile
 import com.example.data.CustomProviderConfig
@@ -764,6 +765,19 @@ class VeloCodeViewModel(
             if (_activeThreadId.value == threadId) startNewChat()
         }
     }
+
+    suspend fun findThreadIdsMatching(query: String): Set<String> =
+        repository.searchThreadIds(userId, query)
+
+    fun activeThreadTitle(): String =
+        threads.value.firstOrNull { it.id == _activeThreadId.value }?.title?.ifBlank { "Openwill Chat" }
+            ?: "Openwill Chat"
+
+    fun exportActiveChatMarkdown(): String =
+        ChatExportFormatter.toMarkdown(activeThreadTitle(), threadMessages.value)
+
+    fun exportActiveChatPlainText(): String =
+        ChatExportFormatter.toPlainText(activeThreadTitle(), threadMessages.value)
 
     // --- MULTIMODAL ATTACHMENTS ---
 

@@ -145,6 +145,14 @@ class LocalKeyStore(context: Context) {
     fun getEditorFontSize(): Int =
         prefs.getInt("editor_font_size", 13)
 
+    // --- ONBOARDING ---
+    fun setOnboardingDismissed(dismissed: Boolean) {
+        prefs.edit().putBoolean("onboarding_dismissed", dismissed).apply()
+    }
+
+    fun isOnboardingDismissed(): Boolean =
+        prefs.getBoolean("onboarding_dismissed", false)
+
     companion object {
         const val BUILT_IN_PROVIDER_ID = "builtin_gemini"
         const val DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"

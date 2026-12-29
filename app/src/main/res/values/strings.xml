@@ -34,4 +34,12 @@
     <string name="cd_ai_assist">Ask AI about active file</string>
     <string name="cd_refresh_preview">Reload Three.js preview</string>
     <string name="cd_back">Navigate back</string>
+    <string name="cd_search_chat">Search messages in this chat</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_export_chat">Export or share conversation</string>
+    <string name="cd_copied">Copied to clipboard</string>
+    <string name="cd_pin_chat">Pin chat</string>
+    <string name="cd_unpin_chat">Unpin chat</string>
+    <string name="cd_retry_message">Retry request</string>
+    <string name="cd_stop_generation">Stop generating response</string>
 </resources>

@@ -121,7 +121,7 @@ fun CodeEditorScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF0A0C12))
+                .background(VeloBgElevated)
         ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Row(
@@ -276,7 +276,7 @@ fun CodeEditorScreen(
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF07090E))
+                .background(VeloBg)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -326,11 +326,46 @@ fun CodeEditorScreen(
         // Main Syntax-Highlighted Editor Area
         if (activeFile == null) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                EmptyStatePanel(
-                    icon = Icons.Outlined.Description,
-                    title = "No file open",
-                    subtitle = "Tap + to create a file or open a workspace starter."
-                )
+                Column(
+                    modifier = Modifier.padding(horizontal = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    EmptyStatePanel(
+                        icon = Icons.Outlined.Description,
+                        title = "No file open",
+                        subtitle = "Edit HTML, Three.js, Kotlin, or PowerShell files with syntax highlighting and live sync."
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = { showFileSheet = true },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                            modifier = Modifier.testTag("empty_editor_open_files_button")
+                        ) {
+                            Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = FrostWhite, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Open Files", color = FrostWhite)
+                        }
+                        Surface(
+                            onClick = { showNewFileDialog = true },
+                            shape = RoundedCornerShape(12.dp),
+                            color = FrostWhite,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("empty_editor_new_file_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = null, tint = VeloOnAccent, modifier = Modifier.size(16.dp))
+                                Text("New File", color = VeloOnAccent, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
             }
         } else {
             val lineCount = remember(editorDraft) {

@@ -44,6 +44,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -422,6 +423,7 @@ private fun OpenwillAppShell(
                 },
                 onTogglePin = { vm.togglePinThread(it) },
                 onDeleteThread = { vm.deleteThread(it) },
+                onSearchMessages = { query -> vm.findThreadIdsMatching(query) },
                 onNavigate = { dest ->
                     vm.selectDestination(dest)
                     scope.launch { drawerState.close() }
@@ -495,7 +497,7 @@ private fun OpenwillAppShell(
                                             }
                                         },
                                         shape = RoundedCornerShape(999.dp),
-                                        color = if (active) FrostWhite else Color(0xFF141925),
+                                        color = if (active) FrostWhite else VeloSurface,
                                         border = BorderStroke(
                                             1.dp,
                                             if (active) FrostWhite else Color.White.copy(alpha = 0.08f)
@@ -652,18 +654,34 @@ private fun OpenwillHistoryDrawer(
     onSelectThread: (String) -> Unit,
     onTogglePin: (ChatThread) -> Unit,
     onDeleteThread: (String) -> Unit,
+    onSearchMessages: suspend (String) -> Set<String>,
     onNavigate: (OpenwillDestination) -> Unit,
     onToggleSnow: (Boolean) -> Unit,
     onSignOut: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var messageMatchIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     val nowMs = remember { System.currentTimeMillis() }
     val dayMs = 24L * 60L * 60L * 1000L
 
-    val filtered = remember(threads, searchQuery) {
+    LaunchedEffect(searchQuery) {
+        val clean = searchQuery.trim()
+        if (clean.isEmpty()) {
+            messageMatchIds = emptySet()
+        } else {
+            delay(150L)
+            messageMatchIds = runCatching { onSearchMessages(clean) }.getOrDefault(emptySet())
+        }
+    }
+
+    val filtered = remember(threads, searchQuery, messageMatchIds) {
         val q = searchQuery.trim().lowercase()
         if (q.isEmpty()) threads
-        else threads.filter { it.title.lowercase().contains(q) || it.preview.lowercase().contains(q) }
+        else threads.filter {
+            it.title.lowercase().contains(q) ||
+                it.preview.lowercase().contains(q) ||
+                it.id in messageMatchIds
+        }
     }
     val pinned = remember(filtered) { filtered.filter { it.pinned } }
     val today = remember(filtered) {
@@ -757,8 +775,8 @@ private fun OpenwillHistoryDrawer(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                                Text("New", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                                Icon(Icons.Outlined.Add, contentDescription = null, tint = VeloOnAccent, modifier = Modifier.size(15.dp))
+                                Text("New", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = VeloOnAccent)
                             }
                         }
                     }
@@ -773,17 +791,19 @@ private fun OpenwillHistoryDrawer(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                    modifier = Modifier.padding(start = 12.dp, end = if (searchQuery.isNotEmpty()) 2.dp else 12.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Outlined.Search, contentDescription = null, tint = VeloTextMuted, modifier = Modifier.size(18.dp))
-                    Box(modifier = Modifier.weight(1f)) {
+                    Box(modifier = Modifier.weight(1f).padding(vertical = 7.dp)) {
                         if (searchQuery.isEmpty()) {
                             Text(
-                                "Search chats...",
+                                "Search chats & messages...",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = VeloTextMuted
+                                color = VeloTextMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         BasicTextField(
@@ -798,6 +818,19 @@ private fun OpenwillHistoryDrawer(
                             cursorBrush = SolidColor(FrostWhite),
                             modifier = Modifier.fillMaxWidth().testTag("drawer_search_input")
                         )
+                    }
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = { searchQuery = "" },
+                            modifier = Modifier.testTag("drawer_clear_search_button")
+                        ) {
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.cd_clear_search),
+                                tint = VeloTextSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -952,7 +985,7 @@ private fun ThreadDrawerRow(
             IconButton(onClick = { onTogglePin(thread) }) {
                 Icon(
                     Icons.Outlined.PushPin,
-                    contentDescription = if (thread.pinned) "Unpin chat" else "Pin chat",
+                    contentDescription = stringResource(if (thread.pinned) R.string.cd_unpin_chat else R.string.cd_pin_chat),
                     tint = if (thread.pinned) VeloAmber else VeloTextMuted,
                     modifier = Modifier.size(16.dp)
                 )

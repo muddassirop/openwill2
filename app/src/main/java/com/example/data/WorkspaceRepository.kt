@@ -122,6 +122,12 @@ class WorkspaceRepository(
             }
         }
 
+    suspend fun searchThreadIds(userId: String, query: String): Set<String> {
+        val clean = query.trim()
+        if (clean.isEmpty()) return emptySet()
+        return runCatching { cacheDao.searchThreadIds(userId, clean).toSet() }.getOrDefault(emptySet())
+    }
+
     fun observeCloudThreads(): Flow<List<ChatThread>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/threads"

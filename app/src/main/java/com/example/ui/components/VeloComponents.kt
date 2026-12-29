@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -34,10 +35,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,8 +61,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -66,6 +75,8 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.SpecularBorderBrush
 import com.example.ui.theme.SpecularBorderSoftBrush
 import com.example.ui.theme.VeloBg
+import com.example.ui.theme.VeloCobalt
+import com.example.ui.theme.VeloEmerald
 import com.example.ui.theme.VeloRose
 import com.example.ui.theme.VeloSurfaceHigh
 import com.example.ui.theme.VeloTextMuted
@@ -166,7 +177,7 @@ sealed interface MarkdownSegment {
 }
 
 fun parseMarkdownSegments(raw: String): List<MarkdownSegment> {
-    val regex = Regex("```([a-zA-Z0-9_-]*)\\n([\\s\\S]*?)```")
+    val regex = Regex("```([a-zA-Z0-9_+-]*)\\r?\\n([\\s\\S]*?)```")
     val segments = mutableListOf<MarkdownSegment>()
     var cursor = 0
     regex.findAll(raw).forEach { match ->
@@ -180,8 +191,18 @@ fun parseMarkdownSegments(raw: String): List<MarkdownSegment> {
         cursor = match.range.last + 1
     }
     if (cursor < raw.length) {
-        val tail = raw.substring(cursor).trim()
-        if (tail.isNotEmpty()) segments.add(MarkdownSegment.TextBlock(tail))
+        val tailRaw = raw.substring(cursor)
+        val unclosedMatch = Regex("```([a-zA-Z0-9_+-]*)\\r?\\n([\\s\\S]*)$").find(tailRaw)
+        if (unclosedMatch != null) {
+            val before = tailRaw.substring(0, unclosedMatch.range.first).trim()
+            if (before.isNotEmpty()) segments.add(MarkdownSegment.TextBlock(before))
+            val lang = unclosedMatch.groupValues[1].ifBlank { "text" }
+            val code = unclosedMatch.groupValues[2].trimEnd()
+            segments.add(MarkdownSegment.CodeBlock(lang, code))
+        } else {
+            val tail = tailRaw.trim()
+            if (tail.isNotEmpty()) segments.add(MarkdownSegment.TextBlock(tail))
+        }
     }
     return segments
 }
@@ -195,18 +216,49 @@ fun isShellLanguage(language: String): Boolean {
 }
 
 /**
- * Formats lightweight inline markdown (`code`, **bold**, and # headings)
- * so chat replies never leak raw backticks or asterisks.
+ * Formats lightweight markdown (`code`, **bold**, *italic*, [links](url),
+ * bullet lists, blockquotes, and # headings) so chat replies read cleanly
+ * without leaking raw syntax tokens.
  */
 fun formatInlineMarkdown(raw: String): AnnotatedString = buildAnnotatedString {
-    val tokenRegex = Regex("(`[^`\\n]+`|\\*\\*[^*\\n]+\\*\\*)")
-    val headingRegex = Regex("^#{1,6}\\s+(.*)$")
+    val tokenRegex = Regex("(`[^`\\n]+`|\\*\\*[^*\\n]+\\*\\*|(?<!\\*)\\*(?!\\s)[^*\\n]+(?<!\\s)\\*(?!\\*)|\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\))")
+    val headingRegex = Regex("^(#{1,6})\\s+(.*)$")
+    val bulletRegex = Regex("^([-*])\\s+(.*)$")
+    val quoteRegex = Regex("^>\\s?(.*)$")
     val lines = raw.split('\n')
 
-    lines.forEachIndexed { lineIdx, line ->
-        val headingMatch = headingRegex.matchEntire(line.trimStart())
-        val contentLine = headingMatch?.groupValues?.get(1) ?: line
+    lines.forEachIndexed { lineIdx, rawLine ->
+        val trimmedStart = rawLine.trimStart()
+        val headingMatch = headingRegex.matchEntire(trimmedStart)
+        val bulletMatch = if (headingMatch == null) bulletRegex.matchEntire(trimmedStart) else null
+        val quoteMatch = if (headingMatch == null && bulletMatch == null) quoteRegex.matchEntire(trimmedStart) else null
+
         val isHeading = headingMatch != null
+        val headingLevel = headingMatch?.groupValues?.get(1)?.length ?: 0
+        val isQuote = quoteMatch != null
+        val contentLine = when {
+            headingMatch != null -> headingMatch.groupValues[2]
+            bulletMatch != null -> {
+                val start = length
+                append("•  ")
+                addStyle(SpanStyle(color = VeloRose, fontWeight = FontWeight.Bold), start, length)
+                bulletMatch.groupValues[2]
+            }
+            quoteMatch != null -> {
+                val start = length
+                append("│ ")
+                addStyle(SpanStyle(color = VeloRose, fontWeight = FontWeight.Bold), start, length)
+                quoteMatch.groupValues[1]
+            }
+            else -> rawLine
+        }
+
+        val baseStyle = when {
+            isHeading && headingLevel <= 2 -> SpanStyle(fontWeight = FontWeight.Bold, fontSize = 17.sp, color = FrostWhite)
+            isHeading -> SpanStyle(fontWeight = FontWeight.SemiBold, fontSize = 15.5.sp, color = FrostWhite)
+            isQuote -> SpanStyle(fontStyle = FontStyle.Italic, color = VeloTextSecondary)
+            else -> null
+        }
 
         var cursor = 0
         tokenRegex.findAll(contentLine).forEach { match ->
@@ -214,13 +266,7 @@ fun formatInlineMarkdown(raw: String): AnnotatedString = buildAnnotatedString {
                 val plain = contentLine.substring(cursor, match.range.first)
                 val start = length
                 append(plain)
-                if (isHeading) {
-                    addStyle(
-                        SpanStyle(fontWeight = FontWeight.SemiBold, color = FrostWhite),
-                        start,
-                        length
-                    )
-                }
+                if (baseStyle != null) addStyle(baseStyle, start, length)
             }
             val token = match.value
             when {
@@ -249,6 +295,26 @@ fun formatInlineMarkdown(raw: String): AnnotatedString = buildAnnotatedString {
                         length
                     )
                 }
+                token.startsWith('*') && token.endsWith('*') && token.length >= 3 -> {
+                    val inner = token.substring(1, token.length - 1)
+                    val start = length
+                    append(inner)
+                    addStyle(
+                        SpanStyle(fontStyle = FontStyle.Italic, color = FrostWhite.copy(alpha = 0.92f)),
+                        start,
+                        length
+                    )
+                }
+                token.startsWith('[') && match.groupValues.size >= 4 -> {
+                    val label = match.groupValues[2]
+                    val start = length
+                    append(label)
+                    addStyle(
+                        SpanStyle(color = VeloCobalt, textDecoration = TextDecoration.Underline),
+                        start,
+                        length
+                    )
+                }
                 else -> append(token)
             }
             cursor = match.range.last + 1
@@ -257,13 +323,7 @@ fun formatInlineMarkdown(raw: String): AnnotatedString = buildAnnotatedString {
             val tail = contentLine.substring(cursor)
             val start = length
             append(tail)
-            if (isHeading) {
-                addStyle(
-                    SpanStyle(fontWeight = FontWeight.SemiBold, color = FrostWhite),
-                    start,
-                    length
-                )
-            }
+            if (baseStyle != null) addStyle(baseStyle, start, length)
         }
         if (lineIdx < lines.lastIndex) append('\n')
     }
@@ -292,6 +352,9 @@ fun SyntaxCodeCard(
     onRenderVideo: ((code: String, language: String) -> Unit)? = null
 ) {
     val clipboard = LocalClipboardManager.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    var copied by remember(code) { mutableStateOf(false) }
     val isShell = remember(language) { isShellLanguage(language) }
     val isRenderable = remember(language, code) { isRenderableSceneBlock(language, code) }
     val shape = RoundedCornerShape(16.dp)
@@ -369,13 +432,23 @@ fun SyntaxCodeCard(
                 }
             }
             IconButton(
-                onClick = { clipboard.setText(AnnotatedString(code)) },
-                modifier = Modifier.testTag("copy_code_button")
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    clipboard.setText(AnnotatedString(code))
+                    copied = true
+                    scope.launch {
+                        delay(1500L)
+                        copied = false
+                    }
+                },
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("copy_code_button")
             ) {
                 Icon(
-                    Icons.Outlined.ContentCopy,
-                    contentDescription = stringResource(R.string.cd_copy),
-                    tint = VeloTextSecondary,
+                    if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                    contentDescription = if (copied) stringResource(R.string.cd_copied) else stringResource(R.string.cd_copy),
+                    tint = if (copied) VeloEmerald else VeloTextSecondary,
                     modifier = Modifier.size(17.dp)
                 )
             }
